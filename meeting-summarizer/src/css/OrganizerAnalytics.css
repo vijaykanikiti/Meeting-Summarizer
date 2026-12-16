@@ -1,0 +1,445 @@
+
+.organizer-analytics {
+    padding: 28px;
+    color: var(--text);
+}
+
+.analytics-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 26px;
+}
+
+.analytics-heading h1 {
+    font-size: 27px;
+    margin-bottom: 7px;
+}
+
+.analytics-heading p {
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.analytics-heading-icon {
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    color: #705ce5;
+    background: #eeeaff;
+}
+
+.analytics-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 17px;
+    margin-bottom: 22px;
+}
+
+.analytics-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 19px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+}
+
+.analytics-stat-icon {
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    flex-shrink: 0;
+}
+
+.analytics-stat-icon.purple {
+    color: #705ce5;
+    background: #eeeaff;
+}
+
+.analytics-stat-icon.green {
+    color: #159b69;
+    background: #e3f8ee;
+}
+
+.analytics-stat-icon.orange {
+    color: #dc8a2c;
+    background: #fff1df;
+}
+
+.analytics-stat-icon.blue {
+    color: #3189d6;
+    background: #e4f2ff;
+}
+
+.analytics-stat-card span {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 12px;
+    margin-bottom: 6px;
+}
+
+.analytics-stat-card h2 {
+    font-size: 25px;
+    margin-bottom: 4px;
+}
+
+.analytics-stat-card small {
+    font-size: 10px;
+    color: var(--text-secondary);
+}
+
+.analytics-task-overview {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 25px;
+    padding: 23px;
+    margin-bottom: 22px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+}
+
+.analytics-section-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.analytics-small-icon {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    color: var(--primary);
+    background: var(--surface-secondary);
+    border-radius: 10px;
+}
+
+.analytics-section-title h3 {
+    font-size: 15px;
+    margin-bottom: 5px;
+}
+
+.analytics-section-title p {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.analytics-progress-value {
+    font-size: 32px;
+    font-weight: 700;
+    margin: 20px 0 12px;
+}
+
+.analytics-progress-track {
+    width: 100%;
+    height: 10px;
+    overflow: hidden;
+    background: var(--surface-secondary);
+    border-radius: 20px;
+}
+
+.analytics-progress-fill {
+    height: 100%;
+    background: var(--primary);
+    border-radius: 20px;
+    transition: width 0.4s ease;
+}
+
+.analytics-progress-caption {
+    margin-top: 10px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.analytics-task-breakdown {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 17px;
+    padding-left: 25px;
+    border-left: 1px solid var(--border);
+}
+
+.analytics-task-breakdown > div {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.analytics-task-breakdown strong {
+    margin-left: auto;
+    color: var(--text);
+    font-size: 15px;
+}
+
+.task-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.completed-dot {
+    background: #20a779;
+}
+
+.progress-dot {
+    background: #f2a541;
+}
+
+.pending-dot {
+    background: #6c63ff;
+}
+
+.analytics-charts-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 20px;
+    margin-bottom: 22px;
+}
+
+.analytics-chart-card,
+.analytics-recent-card {
+    min-width: 0;
+    padding: 21px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+}
+
+.analytics-chart-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.analytics-chart-heading h3 {
+    font-size: 15px;
+    margin-bottom: 6px;
+}
+
+.analytics-chart-heading p {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.analytics-chart-heading > svg {
+    color: var(--primary);
+}
+
+.analytics-chart {
+    height: 260px;
+}
+
+.analytics-pie-chart {
+    height: 260px;
+    display: grid;
+    place-items: center;
+}
+
+.analytics-no-data {
+    color: var(--text-secondary);
+    font-size: 13px;
+    text-align: center;
+    padding: 25px 0;
+}
+
+.analytics-task-chart-card {
+    margin-bottom: 22px;
+}
+
+.analytics-task-chart {
+    height: 290px;
+}
+
+.analytics-recent-card {
+    margin-bottom: 22px;
+}
+
+.analytics-recent-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.analytics-recent-item {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.analytics-recent-item:last-child {
+    border-bottom: none;
+}
+
+.analytics-recent-icon {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--surface-secondary);
+    color: var(--primary);
+}
+
+.analytics-recent-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.analytics-recent-details strong {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+.analytics-recent-details span {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.analytics-meeting-status {
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    background: var(--surface-secondary);
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.analytics-meeting-status.completed {
+    background: #e3f8ee;
+    color: #159b69;
+}
+
+.analytics-meeting-status.scheduled {
+    background: #eeeaff;
+    color: #705ce5;
+}
+
+.analytics-meeting-status.processing {
+    background: #fff1df;
+    color: #dc8a2c;
+}
+
+.analytics-summary-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+.analytics-summary-strip > div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 17px;
+    border-radius: 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.analytics-summary-strip svg {
+    color: var(--primary);
+    flex-shrink: 0;
+}
+
+.analytics-summary-strip span {
+    flex: 1;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.analytics-summary-strip strong {
+    font-size: 18px;
+}
+
+[data-theme="dark"] .analytics-heading-icon {
+    background: #302b50;
+    color: #b9adff;
+}
+
+[data-theme="dark"] .analytics-stat-icon.purple {
+    background: #302b50;
+}
+
+[data-theme="dark"] .analytics-stat-icon.green {
+    background: #1c3d34;
+}
+
+[data-theme="dark"] .analytics-stat-icon.orange {
+    background: #493526;
+}
+
+[data-theme="dark"] .analytics-stat-icon.blue {
+    background: #203950;
+}
+
+[data-theme="dark"] .analytics-meeting-status.completed {
+    background: #1c3d34;
+}
+
+[data-theme="dark"] .analytics-meeting-status.scheduled {
+    background: #302b50;
+}
+
+[data-theme="dark"] .analytics-meeting-status.processing {
+    background: #493526;
+}
+
+@media (max-width: 1100px) {
+    .analytics-stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 850px) {
+    .analytics-charts-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 650px) {
+    .organizer-analytics {
+        padding: 18px;
+    }
+
+    .analytics-heading h1 {
+        font-size: 23px;
+    }
+
+    .analytics-stats-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .analytics-task-overview {
+        grid-template-columns: 1fr;
+    }
+
+    .analytics-task-breakdown {
+        padding: 18px 0 0;
+        border-left: none;
+        border-top: 1px solid var(--border);
+    }
+
+    .analytics-summary-strip {
+        grid-template-columns: 1fr;
+    }
+
+    .analytics-recent-item {
+        flex-wrap: wrap;
+    }
+}

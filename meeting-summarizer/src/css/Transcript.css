@@ -1,0 +1,416 @@
+
+.transcript-page {
+    padding: 28px;
+    color: var(--text);
+}
+
+.transcript-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.transcript-back-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0;
+    margin-bottom: 15px;
+    border: none;
+    background: transparent;
+    color: var(--primary);
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.transcript-header h1 {
+    font-size: 27px;
+    margin-bottom: 7px;
+}
+
+.transcript-header p {
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.transcript-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+.transcript-secondary-btn,
+.transcript-save-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.transcript-secondary-btn {
+    border: 1px solid var(--border);
+    color: var(--text);
+    background: var(--surface);
+}
+
+.transcript-save-btn {
+    border: none;
+    color: white;
+    background: var(--primary);
+}
+
+.transcript-save-btn:hover {
+    background: var(--primary-hover);
+}
+
+.transcript-notice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 12px 15px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+}
+
+.transcript-notice button {
+    margin-left: auto;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 21px;
+    cursor: pointer;
+}
+
+.transcript-meeting-card {
+    display: flex;
+    align-items: center;
+    gap: 17px;
+    padding: 20px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--surface);
+}
+
+.transcript-meeting-icon {
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: #eeeaff;
+    color: #7058db;
+}
+
+.transcript-meeting-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.transcript-meeting-info span {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.transcript-meeting-info select {
+    width: min(100%, 420px);
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.transcript-meeting-info p {
+    margin-top: 7px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.transcript-ai-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border-radius: 20px;
+    background: var(--surface-secondary);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.transcript-summary-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.transcript-summary-stats > div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 17px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--surface);
+    color: var(--primary);
+}
+
+.transcript-summary-stats span {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.transcript-summary-stats strong {
+    color: var(--text);
+    font-size: 17px;
+}
+
+.transcript-editor-card {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--surface);
+}
+
+.transcript-editor-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+}
+
+.transcript-editor-heading h3 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 6px;
+    font-size: 16px;
+}
+
+.transcript-editor-heading h3 svg {
+    color: var(--primary);
+}
+
+.transcript-editor-heading p {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.transcript-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 250px;
+    padding: 0 11px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-secondary);
+}
+
+.transcript-search input {
+    width: 100%;
+    height: 39px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+}
+
+.transcript-segments {
+    padding: 8px 20px;
+}
+
+.transcript-segment {
+    display: grid;
+    grid-template-columns: 65px 1fr;
+    gap: 15px;
+    padding: 17px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.transcript-segment-time {
+    padding-top: 9px;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.transcript-segment-content {
+    min-width: 0;
+}
+
+.transcript-speaker-input {
+    display: block;
+    width: 100%;
+    margin-bottom: 7px;
+    padding: 5px 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--primary);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.transcript-segment-content textarea {
+    display: block;
+    width: 100%;
+    min-height: 52px;
+    padding: 9px 11px;
+    resize: vertical;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    outline: none;
+    background: var(--surface-secondary);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.transcript-segment-content textarea:focus,
+.transcript-speaker-input:focus {
+    border-color: var(--primary);
+}
+
+.transcript-no-results {
+    padding: 40px 15px;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+.transcript-editor-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 15px 20px;
+    background: var(--surface-secondary);
+}
+
+.transcript-editor-footer span {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.transcript-editor-footer button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 13px;
+    border: none;
+    border-radius: 7px;
+    background: var(--primary);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.transcript-info-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    margin-top: 20px;
+    padding: 17px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--surface-secondary);
+    color: var(--primary);
+}
+
+.transcript-info-box strong {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--text);
+    font-size: 13px;
+}
+
+.transcript-info-box p {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+    .transcript-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .transcript-meeting-card {
+        flex-wrap: wrap;
+    }
+
+    .transcript-ai-label {
+        margin-left: 68px;
+    }
+}
+
+@media (max-width: 650px) {
+    .transcript-page {
+        padding: 18px 13px;
+    }
+
+    .transcript-header-actions {
+        width: 100%;
+    }
+
+    .transcript-header-actions button {
+        flex: 1;
+    }
+
+    .transcript-summary-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .transcript-editor-heading {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .transcript-search {
+        width: 100%;
+    }
+
+    .transcript-segment {
+        grid-template-columns: 1fr;
+        gap: 5px;
+    }
+
+    .transcript-segment-time {
+        padding-top: 0;
+    }
+
+    .transcript-editor-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .transcript-ai-label {
+        margin-left: 0;
+    }
+}

@@ -1,0 +1,521 @@
+
+.member-meetings-page {
+    padding: 28px;
+    color: var(--text);
+}
+
+.member-meetings-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 26px;
+}
+
+.member-meetings-heading h1 {
+    font-size: 27px;
+    margin-bottom: 7px;
+}
+
+.member-meetings-heading p {
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.member-heading-icon {
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    color: var(--primary);
+    background: #eeeaff;
+    border-radius: 12px;
+}
+
+.member-meeting-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 17px;
+    margin-bottom: 25px;
+}
+
+.member-meeting-stat {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 19px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+}
+
+.member-stat-icon {
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    flex-shrink: 0;
+}
+
+.member-stat-icon.purple {
+    color: #705ce5;
+    background: #eeeaff;
+}
+
+.member-stat-icon.green {
+    color: #159b69;
+    background: #e3f8ee;
+}
+
+.member-stat-icon.orange {
+    color: #dc8a2c;
+    background: #fff1df;
+}
+
+.member-stat-icon.blue {
+    color: #3189d6;
+    background: #e4f2ff;
+}
+
+.member-meeting-stat span {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.member-meeting-stat h2 {
+    font-size: 24px;
+    margin-top: 6px;
+}
+
+.member-meetings-card {
+    padding: 22px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    box-shadow: var(--shadow);
+}
+
+.member-meetings-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 23px;
+}
+
+.member-meetings-toolbar h2 {
+    font-size: 17px;
+    margin-bottom: 6px;
+}
+
+.member-meetings-toolbar p {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.member-meetings-filters {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.member-meeting-search {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-secondary);
+}
+
+.member-meeting-search input {
+    width: 190px;
+    padding: 11px 0;
+    border: none;
+    outline: none;
+    color: var(--text);
+    background: transparent;
+}
+
+.member-meetings-filters select {
+    padding: 11px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    background: var(--surface);
+    outline: none;
+}
+
+.member-meeting-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.member-meeting-card {
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--surface);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.member-meeting-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow);
+}
+
+.member-meeting-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 17px;
+}
+
+.member-meeting-type-icon {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    color: var(--primary);
+    background: var(--surface-secondary);
+    border-radius: 10px;
+}
+
+.member-meeting-status {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--surface-secondary);
+    color: var(--text-secondary);
+}
+
+.member-meeting-status.completed {
+    color: #159b69;
+    background: #e3f8ee;
+}
+
+.member-meeting-status.scheduled {
+    color: #705ce5;
+    background: #eeeaff;
+}
+
+.member-meeting-status.processing {
+    color: #dc8a2c;
+    background: #fff1df;
+}
+
+.member-meeting-status.cancelled {
+    color: #d64c55;
+    background: #ffe9e9;
+}
+
+.member-meeting-card h3 {
+    font-size: 16px;
+    margin-bottom: 9px;
+}
+
+.member-meeting-description {
+    min-height: 40px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.member-meeting-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 17px 0;
+    margin-top: 8px;
+    border-top: 1px solid var(--border);
+}
+
+.member-meeting-meta span {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.member-meeting-meta svg {
+    color: var(--primary);
+}
+
+.member-view-meeting-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 11px;
+    border: none;
+    border-radius: 8px;
+    background: var(--primary);
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.member-view-meeting-btn:hover {
+    background: var(--primary-hover);
+}
+
+.member-meetings-empty {
+    padding: 55px 20px;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+.member-meetings-empty svg {
+    color: var(--primary);
+    margin-bottom: 14px;
+}
+
+.member-meetings-empty h3 {
+    color: var(--text);
+    margin-bottom: 8px;
+}
+
+.member-meetings-empty p {
+    font-size: 13px;
+}
+
+.member-meeting-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 18px;
+    background: rgba(10, 12, 25, 0.58);
+}
+
+.member-meeting-modal {
+    width: 100%;
+    max-width: 600px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 25px;
+    border-radius: 15px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+}
+
+.member-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 23px;
+}
+
+.member-modal-header h2 {
+    font-size: 20px;
+    margin-bottom: 6px;
+}
+
+.member-modal-header p {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.member-modal-header button {
+    width: 35px;
+    height: 35px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    background: var(--surface);
+    cursor: pointer;
+}
+
+.member-modal-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.member-modal-title h3 {
+    font-size: 17px;
+}
+
+.member-modal-info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 23px;
+}
+
+.member-modal-info-grid > div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 14px;
+    border-radius: 9px;
+    background: var(--surface-secondary);
+}
+
+.member-modal-info-grid svg {
+    color: var(--primary);
+}
+
+.member-modal-info-grid span {
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.member-modal-info-grid strong {
+    font-size: 13px;
+}
+
+.member-modal-section {
+    margin-bottom: 20px;
+}
+
+.member-modal-section h4 {
+    font-size: 14px;
+    margin-bottom: 9px;
+}
+
+.member-modal-section p {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+}
+
+.member-participant-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+.member-participant-list span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 20px;
+    background: var(--surface-secondary);
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.member-modal-close-btn {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    color: white;
+    background: var(--primary);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+[data-theme="dark"] .member-heading-icon {
+    background: #302b50;
+    color: #b9adff;
+}
+
+[data-theme="dark"] .member-stat-icon.purple {
+    background: #302b50;
+}
+
+[data-theme="dark"] .member-stat-icon.green {
+    background: #1c3d34;
+}
+
+[data-theme="dark"] .member-stat-icon.orange {
+    background: #493526;
+}
+
+[data-theme="dark"] .member-stat-icon.blue {
+    background: #203950;
+}
+
+[data-theme="dark"] .member-meeting-status.completed {
+    background: #1c3d34;
+}
+
+[data-theme="dark"] .member-meeting-status.scheduled {
+    background: #302b50;
+}
+
+[data-theme="dark"] .member-meeting-status.processing {
+    background: #493526;
+}
+
+[data-theme="dark"] .member-meeting-status.cancelled {
+    background: #482a34;
+}
+
+@media (max-width: 1000px) {
+    .member-meeting-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .member-meetings-toolbar {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .member-meetings-filters {
+        width: 100%;
+    }
+
+    .member-meeting-search {
+        flex: 1;
+    }
+
+    .member-meeting-search input {
+        width: 100%;
+    }
+}
+
+@media (max-width: 650px) {
+    .member-meetings-page {
+        padding: 18px;
+    }
+
+    .member-meetings-heading h1 {
+        font-size: 23px;
+    }
+
+    .member-meeting-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .member-meeting-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .member-meetings-filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .member-meetings-filters select {
+        width: 100%;
+    }
+
+    .member-modal-info-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .member-meeting-modal {
+        padding: 18px;
+    }
+}

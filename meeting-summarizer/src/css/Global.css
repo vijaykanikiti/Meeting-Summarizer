@@ -1,0 +1,142 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --primary: #6c63ff;
+    --primary-hover: #574fe5;
+    --secondary: #8b5cf6;
+    --success: #16a36a;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+
+    --bg: #f5f6fc;
+    --surface: #ffffff;
+    --surface-secondary: #f8f8ff;
+
+    --text: #20233a;
+    --text-secondary: #777b91;
+    --border: #e8e9f1;
+
+    --sidebar-bg: #ffffff;
+    --navbar-bg: #ffffff;
+
+    --shadow: 0 4px 20px rgba(30, 30, 70, 0.05);
+}
+
+[data-theme="dark"] {
+    --bg: #111322;
+    --surface: #1b1e30;
+    --surface-secondary: #23263a;
+
+    --text: #f1f2fa;
+    --text-secondary: #a3a6bc;
+    --border: #30334a;
+
+    --sidebar-bg: #191c2d;
+    --navbar-bg: #191c2d;
+
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    transition: background 0.3s ease, color 0.3s ease;
+}
+
+button, input, textarea, select {
+    font-family: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+ul {
+    list-style: none;
+}
+
+img {
+    max-width: 100%;
+}
+
+.primary-btn {
+    background: var(--primary);
+    color: white;
+    border: none;
+    padding: 11px 20px;
+    border-radius: 9px;
+    font-weight: 600;
+    transition: 0.3s;
+}
+
+.primary-btn:hover {
+    background: var(--primary-hover);
+    transform: translateY(-2px);
+}
+
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: var(--shadow);
+}
+
+.page-title {
+    font-size: 25px;
+    font-weight: 750;
+    color: var(--text);
+}
+
+.page-subtitle {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-top: 7px;
+}
+
+input, textarea, select {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    outline: none;
+}
+
+input:focus, textarea:focus, select:focus {
+    border-color: var(--primary);
+}
+
+::placeholder {
+    color: var(--text-secondary);
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #a5a5bc;
+    border-radius: 10px;
+}
+
+@media (max-width: 768px) {
+    .page-title {
+        font-size: 21px;
+    }
+
+    .card {
+        padding: 16px;
+    }
+}
