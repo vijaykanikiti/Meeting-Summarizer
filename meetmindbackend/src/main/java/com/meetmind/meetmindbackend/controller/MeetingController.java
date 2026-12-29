@@ -12,7 +12,6 @@ import com.meetmind.meetmindbackend.service.MeetingService;
 
 @RestController
 @RequestMapping("/api/meetings")
-@CrossOrigin(origins = "http://localhost:5173")
 public class MeetingController {
 
     private final MeetingService meetingService;

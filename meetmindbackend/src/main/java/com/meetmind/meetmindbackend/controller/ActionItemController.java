@@ -11,7 +11,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/action-items")
-@CrossOrigin(origins = "http://localhost:5173")
 public class ActionItemController {
 
     private final ActionItemService actionItemService;

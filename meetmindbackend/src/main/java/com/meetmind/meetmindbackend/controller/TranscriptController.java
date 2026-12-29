@@ -14,7 +14,6 @@ import com.meetmind.meetmindbackend.service.TranscriptService;
 
 @RestController
 @RequestMapping("/api/transcripts")
-@CrossOrigin(origins = "http://localhost:5173")
 public class TranscriptController {
 
     private final TranscriptService transcriptService;

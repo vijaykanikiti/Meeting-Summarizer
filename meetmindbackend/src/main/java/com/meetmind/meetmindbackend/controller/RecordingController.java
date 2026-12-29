@@ -20,7 +20,6 @@ import com.meetmind.meetmindbackend.service.RecordingService;
 
 @RestController
 @RequestMapping("/api/recordings")
-@CrossOrigin(origins = "http://localhost:5173")
 public class RecordingController {
 
     private final RecordingService recordingService;

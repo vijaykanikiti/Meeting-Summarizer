@@ -10,7 +10,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/summaries")
-@CrossOrigin(origins = "http://localhost:5173")
 public class MeetingSummaryController {
 
     private final MeetingSummaryService summaryService;

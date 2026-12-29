@@ -10,7 +10,6 @@ import com.meetmind.meetmindbackend.service.PasswordResetService;
 
 @RestController
 @RequestMapping("/api/users")
-@CrossOrigin(origins = "http://localhost:5173")
 public class PasswordResetController {
 
     private final PasswordResetService passwordResetService;
