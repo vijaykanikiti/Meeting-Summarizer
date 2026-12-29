@@ -1,8 +1,8 @@
-
 package com.meetmind.meetmindbackend.config;
 
 import java.io.IOException;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -10,24 +10,21 @@ import org.springframework.stereotype.Component;
 
 import com.meetmind.meetmindbackend.dto.UserResponse;
 import com.meetmind.meetmindbackend.service.UserService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 @Component
-public class GoogleOAuth2SuccessHandler
-        implements AuthenticationSuccessHandler {
+public class GoogleOAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
     private final UserService userService;
-    private final ObjectMapper objectMapper;
 
-    public GoogleOAuth2SuccessHandler(
-            UserService userService,
-            ObjectMapper objectMapper) {
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
+
+    public GoogleOAuth2SuccessHandler(UserService userService) {
         this.userService = userService;
-        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -37,21 +34,14 @@ public class GoogleOAuth2SuccessHandler
             Authentication authentication)
             throws IOException, ServletException {
 
-        OAuth2User googleUser =
-                (OAuth2User) authentication.getPrincipal();
-
+        OAuth2User googleUser = (OAuth2User) authentication.getPrincipal();
         String email = googleUser.getAttribute("email");
         String name = googleUser.getAttribute("name");
 
-        // Save or retrieve Google user from MySQL.
         UserResponse user = userService.loginWithGoogle(name, email);
-
-        // Store user details in the HTTP session.
         request.getSession().setAttribute("loggedInUser", user);
 
-        // Redirect to React login page.
-        response.sendRedirect(
-                "http://localhost:5173/login?google=success"
-        );
+        String baseUrl = frontendUrl.replaceAll("/+$", "");
+        response.sendRedirect(baseUrl + "/login?google=success");
     }
 }
