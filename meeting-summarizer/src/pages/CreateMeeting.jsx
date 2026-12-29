@@ -1,7 +1,18 @@
+
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CalendarDays, Clock, Users, Video, Mic, ArrowLeft, Save } from "lucide-react";
+import {
+    CalendarDays,
+    Clock,
+    Users,
+    Video,
+    Mic,
+    ArrowLeft,
+    Save
+} from "lucide-react";
+
 import Layout from "../components/Layout";
+import { createMeeting } from "../api/meetingApi";
 import "../css/CreateMeeting.css";
 
 function CreateMeeting() {
@@ -18,8 +29,11 @@ function CreateMeeting() {
     });
 
     const [error, setError] = useState("");
+    const [success, setSuccess] = useState("");
+    const [loading, setLoading] = useState(false);
 
     const today = new Date();
+
     const minDate = [
         today.getFullYear(),
         String(today.getMonth() + 1).padStart(2, "0"),
@@ -35,9 +49,10 @@ function CreateMeeting() {
         }));
 
         setError("");
+        setSuccess("");
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (!formData.title.trim()) {
@@ -55,73 +70,131 @@ function CreateMeeting() {
             return;
         }
 
+        if (!formData.meetingType) {
+            setError("Please select a meeting type.");
+            return;
+        }
+
         const participantNames = formData.participants
             .split(",")
             .map((name) => name.trim())
             .filter(Boolean);
 
-        const newMeeting = {
-            id: Date.now(),
+        // Get logged-in user ID.
+        let createdByUserId = null;
+
+        try {
+            const storedUser = JSON.parse(
+                localStorage.getItem("user") || "{}"
+            );
+
+            createdByUserId =
+                storedUser.id || storedUser.userId || null;
+
+        } catch (err) {
+            console.error("Unable to read user information:", err);
+        }
+
+        // Prepare backend request.
+        const meetingData = {
             title: formData.title.trim(),
-            description: formData.description.trim(),
-            date: formData.date,
-            time: formData.time,
-            type: formData.meetingType,
-            participants: participantNames.length,
-            participantNames,
-            agenda: formData.agenda.trim(),
-            status: "Scheduled"
+
+            description: [
+                formData.description.trim(),
+                formData.agenda.trim()
+                    ? `Agenda:\n${formData.agenda.trim()}`
+                    : ""
+            ]
+                .filter(Boolean)
+                .join("\n\n"),
+
+            meetingDate: formData.date,
+            meetingTime: formData.time,
+            meetingType: formData.meetingType,
+
+            createdByUserId: createdByUserId,
+            participants: participantNames,
+            status: "SCHEDULED"
         };
 
         try {
-            const savedMeetings = JSON.parse(
-                localStorage.getItem("meetmind-meetings") || "[]"
+            setLoading(true);
+            setError("");
+            setSuccess("");
+
+            console.log("Meeting request:", meetingData);
+
+            await createMeeting(meetingData);
+
+            setSuccess("Meeting created successfully!");
+
+            setTimeout(() => {
+                navigate("/organizer/meetings");
+            }, 1000);
+
+        } catch (err) {
+            console.error("Create meeting error:", err);
+
+            setError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                "Unable to create meeting. Please try again."
             );
 
-            localStorage.setItem(
-                "meetmind-meetings",
-                JSON.stringify([newMeeting, ...savedMeetings])
-            );
-
-            navigate("/organizer/meetings");
-        } catch {
-            setError("Unable to save the meeting. Please try again.");
+        } finally {
+            setLoading(false);
         }
     };
 
     return (
         <Layout userRole="organizer">
             <div className="create-meeting-page">
+
+                {/* Header */}
                 <div className="create-meeting-header">
                     <div>
                         <button
                             className="back-button"
-                            onClick={() => navigate("/organizer/meetings")}
                             type="button"
+                            onClick={() =>
+                                navigate("/organizer/meetings")
+                            }
                         >
                             <ArrowLeft size={18} />
                             Back to Meetings
                         </button>
 
                         <h1>Create New Meeting</h1>
-                        <p>Schedule a meeting and organize your team discussion.</p>
+                        <p>
+                            Schedule a meeting and organize your team discussion.
+                        </p>
                     </div>
                 </div>
 
-                <form className="meeting-form" onSubmit={handleSubmit}>
+                <form
+                    className="meeting-form"
+                    onSubmit={handleSubmit}
+                >
+
+                    {/* Meeting Information */}
                     <div className="form-section">
+
                         <div className="section-heading">
                             <div className="section-icon">
                                 <CalendarDays size={21} />
                             </div>
+
                             <div>
                                 <h2>Meeting Information</h2>
-                                <p>Enter the basic details of your meeting.</p>
+                                <p>
+                                    Enter the basic details of your meeting.
+                                </p>
                             </div>
                         </div>
 
                         <div className="form-group">
                             <label>Meeting Title *</label>
+
                             <input
                                 type="text"
                                 name="title"
@@ -134,6 +207,7 @@ function CreateMeeting() {
 
                         <div className="form-group">
                             <label>Description</label>
+
                             <textarea
                                 name="description"
                                 rows="3"
@@ -144,10 +218,13 @@ function CreateMeeting() {
                         </div>
 
                         <div className="form-row">
+
                             <div className="form-group">
                                 <label>
-                                    <CalendarDays size={15} /> Meeting Date *
+                                    <CalendarDays size={15} />
+                                    Meeting Date *
                                 </label>
+
                                 <input
                                     type="date"
                                     name="date"
@@ -160,8 +237,10 @@ function CreateMeeting() {
 
                             <div className="form-group">
                                 <label>
-                                    <Clock size={15} /> Meeting Time *
+                                    <Clock size={15} />
+                                    Meeting Time *
                                 </label>
+
                                 <input
                                     type="time"
                                     name="time"
@@ -170,24 +249,35 @@ function CreateMeeting() {
                                     required
                                 />
                             </div>
+
                         </div>
                     </div>
 
+                    {/* Meeting Type */}
                     <div className="form-section">
+
                         <div className="section-heading">
                             <div className="section-icon">
                                 <Video size={21} />
                             </div>
+
                             <div>
                                 <h2>Meeting Type</h2>
-                                <p>Choose how the meeting will take place.</p>
+                                <p>
+                                    Choose how the meeting will take place.
+                                </p>
                             </div>
                         </div>
 
                         <div className="meeting-type-options">
+
                             <button
                                 type="button"
-                                className={`meeting-type-card ${formData.meetingType === "Video" ? "selected" : ""}`}
+                                className={`meeting-type-card ${
+                                    formData.meetingType === "Video"
+                                        ? "selected"
+                                        : ""
+                                }`}
                                 onClick={() =>
                                     setFormData((prev) => ({
                                         ...prev,
@@ -197,12 +287,18 @@ function CreateMeeting() {
                             >
                                 <Video size={24} />
                                 <strong>Video Meeting</strong>
-                                <span>Face-to-face online discussion</span>
+                                <span>
+                                    Face-to-face online discussion
+                                </span>
                             </button>
 
                             <button
                                 type="button"
-                                className={`meeting-type-card ${formData.meetingType === "Audio" ? "selected" : ""}`}
+                                className={`meeting-type-card ${
+                                    formData.meetingType === "Audio"
+                                        ? "selected"
+                                        : ""
+                                }`}
                                 onClick={() =>
                                     setFormData((prev) => ({
                                         ...prev,
@@ -214,22 +310,29 @@ function CreateMeeting() {
                                 <strong>Audio Meeting</strong>
                                 <span>Voice-only discussion</span>
                             </button>
+
                         </div>
                     </div>
 
+                    {/* Participants and Agenda */}
                     <div className="form-section">
+
                         <div className="section-heading">
                             <div className="section-icon">
                                 <Users size={21} />
                             </div>
+
                             <div>
                                 <h2>Participants & Agenda</h2>
-                                <p>Add team members and meeting topics.</p>
+                                <p>
+                                    Add team members and meeting topics.
+                                </p>
                             </div>
                         </div>
 
                         <div className="form-group">
                             <label>Participants</label>
+
                             <input
                                 type="text"
                                 name="participants"
@@ -237,37 +340,64 @@ function CreateMeeting() {
                                 value={formData.participants}
                                 onChange={handleChange}
                             />
-                            <small>Example: John, Priya, alex@example.com</small>
+
+                            <small>
+                                Example: John, Priya, alex@example.com
+                            </small>
                         </div>
 
                         <div className="form-group">
                             <label>Meeting Agenda</label>
+
                             <textarea
                                 name="agenda"
                                 rows="4"
-                                placeholder="1. Project updates&#10;2. Discussion topics&#10;3. Next steps"
+                                placeholder={"1. Project updates\n2. Discussion topics\n3. Next steps"}
                                 value={formData.agenda}
                                 onChange={handleChange}
                             />
                         </div>
+
                     </div>
 
-                    {error && <div className="meeting-form-error">{error}</div>}
+                    {/* Error and Success Messages */}
+                    {error && (
+                        <div className="meeting-form-error">
+                            {error}
+                        </div>
+                    )}
 
+                    {success && (
+                        <div className="meeting-form-success">
+                            {success}
+                        </div>
+                    )}
+
+                    {/* Form Buttons */}
                     <div className="meeting-form-actions">
+
                         <button
                             type="button"
                             className="cancel-meeting-btn"
-                            onClick={() => navigate("/organizer/meetings")}
+                            onClick={() =>
+                                navigate("/organizer/meetings")
+                            }
+                            disabled={loading}
                         >
                             Cancel
                         </button>
 
-                        <button type="submit" className="save-meeting-btn">
+                        <button
+                            type="submit"
+                            className="save-meeting-btn"
+                            disabled={loading}
+                        >
                             <Save size={18} />
-                            Save Meeting
+                            {loading ? "Saving..." : "Save Meeting"}
                         </button>
+
                     </div>
+
                 </form>
             </div>
         </Layout>

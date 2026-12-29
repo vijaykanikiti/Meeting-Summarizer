@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
     BarChart3,
     CalendarDays,
@@ -11,6 +11,7 @@ import {
     ListChecks,
     Activity
 } from "lucide-react";
+
 import {
     BarChart,
     Bar,
@@ -24,95 +25,233 @@ import {
     Cell,
     Legend
 } from "recharts";
+
 import Layout from "../components/Layout";
 import "../css/OrganizerAnalytics.css";
 
+import { getAllMeetings } from "../api/meetingApi";
+import { getAllActionItems } from "../api/actionItemApi";
+import { getAllSummaries } from "../api/summaryApi";
+
 const COLORS = ["#6c63ff", "#20a779", "#f2a541", "#e65b68"];
+
+const getArray = (data) => {
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.data)) return data.data;
+    if (Array.isArray(data?.content)) return data.content;
+    if (Array.isArray(data?.data?.content)) return data.data.content;
+    return [];
+};
+
+const normalizeStatus = (status) => {
+    return (status || "")
+        .toString()
+        .trim()
+        .toUpperCase()
+        .replace(/[\s-]+/g, "_");
+};
+
+const getMeetingStatus = (status) => {
+    const value = normalizeStatus(status);
+
+    if (value === "COMPLETED") return "Completed";
+    if (value === "SCHEDULED") return "Scheduled";
+    if (value === "PROCESSING") return "Processing";
+
+    return "Other";
+};
+
+const getTaskStatus = (status) => {
+    const value = normalizeStatus(status);
+
+    if (value === "COMPLETED" || value === "DONE") {
+        return "Completed";
+    }
+
+    if (
+        value === "IN_PROGRESS" ||
+        value === "INPROGRESS"
+    ) {
+        return "In Progress";
+    }
+
+    return "Pending";
+};
+
+const getMeetingDate = (meeting) => {
+    return meeting.meetingDate || meeting.date || "";
+};
+
+const getMeetingTime = (meeting) => {
+    return meeting.meetingTime || meeting.time || "";
+};
+
+const getMeetingTimestamp = (meeting) => {
+    const date = getMeetingDate(meeting);
+    const time = getMeetingTime(meeting);
+
+    const timestamp = new Date(
+        `${date}T${time || "00:00:00"}`
+    ).getTime();
+
+    return Number.isNaN(timestamp) ? 0 : timestamp;
+};
+
+const getParticipantCount = (meeting) => {
+    if (Array.isArray(meeting.participants)) {
+        return meeting.participants.length;
+    }
+
+    const count = Number(meeting.participants || 0);
+
+    return Number.isFinite(count) ? count : 0;
+};
+
+const getErrorMessage = (error) => {
+    return (
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        error.message ||
+        "Unable to load analytics data."
+    );
+};
 
 function OrganizerAnalytics() {
     const [meetings, setMeetings] = useState([]);
     const [tasks, setTasks] = useState([]);
-    const [summaries, setSummaries] = useState({});
+    const [summaries, setSummaries] = useState([]);
 
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    // Load backend data
     useEffect(() => {
-        const loadData = () => {
-            setMeetings(
-                JSON.parse(localStorage.getItem("meetmind-meetings") || "[]")
-            );
+        const loadAnalytics = async () => {
+            try {
+                setLoading(true);
+                setError("");
 
-            setTasks(
-                JSON.parse(localStorage.getItem("meetmind-action-items") || "[]")
-            );
+                const results = await Promise.allSettled([
+                    getAllMeetings(),
+                    getAllActionItems(),
+                    getAllSummaries()
+                ]);
 
-            setSummaries(
-                JSON.parse(localStorage.getItem("meetmind-summaries") || "{}")
-            );
+                const [meetingResult, taskResult, summaryResult] = results;
+
+                if (meetingResult.status === "fulfilled") {
+                    setMeetings(getArray(meetingResult.value));
+                } else {
+                    setError(
+                        "Meetings: " +
+                        getErrorMessage(meetingResult.reason)
+                    );
+                }
+
+                if (taskResult.status === "fulfilled") {
+                    setTasks(getArray(taskResult.value));
+                } else {
+                    setError((prev) =>
+                        prev
+                            ? prev + " | Action items: " +
+                              getErrorMessage(taskResult.reason)
+                            : "Action items: " +
+                              getErrorMessage(taskResult.reason)
+                    );
+                }
+
+                if (summaryResult.status === "fulfilled") {
+                    setSummaries(getArray(summaryResult.value));
+                } else {
+                    setError((prev) =>
+                        prev
+                            ? prev + " | Summaries: " +
+                              getErrorMessage(summaryResult.reason)
+                            : "Summaries: " +
+                              getErrorMessage(summaryResult.reason)
+                    );
+                }
+            } catch (err) {
+                setError(getErrorMessage(err));
+            } finally {
+                setLoading(false);
+            }
         };
 
-        loadData();
-
-        window.addEventListener("storage", loadData);
-
-        return () => window.removeEventListener("storage", loadData);
+        loadAnalytics();
     }, []);
 
+    // Meeting statistics
     const totalMeetings = meetings.length;
 
     const completedMeetings = meetings.filter(
-        (meeting) => meeting.status === "Completed"
+        (meeting) =>
+            getMeetingStatus(meeting.status) === "Completed"
     ).length;
 
     const scheduledMeetings = meetings.filter(
-        (meeting) => meeting.status === "Scheduled"
+        (meeting) =>
+            getMeetingStatus(meeting.status) === "Scheduled"
     ).length;
 
     const processingMeetings = meetings.filter(
-        (meeting) => meeting.status === "Processing"
+        (meeting) =>
+            getMeetingStatus(meeting.status) === "Processing"
     ).length;
 
     const totalParticipants = meetings.reduce(
-        (total, meeting) => total + Number(meeting.participants || 0),
+        (total, meeting) =>
+            total + getParticipantCount(meeting),
         0
     );
 
+    // Task statistics
     const completedTasks = tasks.filter(
-        (task) => task.status === "Completed"
+        (task) => getTaskStatus(task.status) === "Completed"
     ).length;
 
     const pendingTasks = tasks.filter(
-        (task) => task.status === "Pending"
+        (task) => getTaskStatus(task.status) === "Pending"
     ).length;
 
     const inProgressTasks = tasks.filter(
-        (task) => task.status === "In Progress"
+        (task) => getTaskStatus(task.status) === "In Progress"
     ).length;
 
     const taskCompletionRate = tasks.length
         ? Math.round((completedTasks / tasks.length) * 100)
         : 0;
 
+    // Meeting status chart
     const meetingStatusData = [
         { name: "Completed", value: completedMeetings },
         { name: "Scheduled", value: scheduledMeetings },
         { name: "Processing", value: processingMeetings },
         {
             name: "Other",
-            value: meetings.filter(
-                (meeting) =>
-                    !["Completed", "Scheduled", "Processing"].includes(meeting.status)
-            ).length
+            value:
+                totalMeetings -
+                completedMeetings -
+                scheduledMeetings -
+                processingMeetings
         }
     ].filter((item) => item.value > 0);
 
+    // Task status chart
     const taskStatusData = [
         { name: "Completed", value: completedTasks },
         { name: "In Progress", value: inProgressTasks },
         { name: "Pending", value: pendingTasks }
     ].filter((item) => item.value > 0);
 
-    const monthlyData = (() => {
-        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
-            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    // Monthly meeting activity
+    const monthlyData = useMemo(() => {
+        const months = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+        ];
+
+        const currentYear = new Date().getFullYear();
 
         const data = months.map((month) => ({
             month,
@@ -120,23 +259,35 @@ function OrganizerAnalytics() {
         }));
 
         meetings.forEach((meeting) => {
-            if (!meeting.date) return;
+            const dateValue = getMeetingDate(meeting);
 
-            const date = new Date(meeting.date + "T00:00:00");
+            if (!dateValue) return;
 
-            if (!Number.isNaN(date.getTime())) {
+            const date = new Date(`${dateValue}T00:00:00`);
+
+            if (
+                !Number.isNaN(date.getTime()) &&
+                date.getFullYear() === currentYear
+            ) {
                 data[date.getMonth()].meetings += 1;
             }
         });
 
         return data;
-    })();
+    }, [meetings]);
 
-    const recentMeetings = [...meetings]
-        .sort((a, b) => Number(b.id) - Number(a.id))
-        .slice(0, 5);
+    // Recent meetings
+    const recentMeetings = useMemo(() => {
+        return [...meetings]
+            .sort(
+                (a, b) =>
+                    getMeetingTimestamp(b) -
+                    getMeetingTimestamp(a)
+            )
+            .slice(0, 5);
+    }, [meetings]);
 
-    const summaryCount = Object.keys(summaries).length;
+    const summaryCount = summaries.length;
 
     return (
         <Layout userRole="organizer">
@@ -145,13 +296,27 @@ function OrganizerAnalytics() {
                 <div className="analytics-heading">
                     <div>
                         <h1>Organizer Analytics</h1>
-                        <p>Monitor your meeting performance and team productivity.</p>
+                        <p>
+                            Monitor your meeting performance and team productivity.
+                        </p>
                     </div>
 
                     <div className="analytics-heading-icon">
                         <BarChart3 size={25} />
                     </div>
                 </div>
+
+                {loading && (
+                    <p className="analytics-no-data">
+                        Loading analytics data...
+                    </p>
+                )}
+
+                {error && (
+                    <p className="analytics-no-data">
+                        {error}
+                    </p>
+                )}
 
                 {/* Statistics */}
                 <div className="analytics-stats-grid">
@@ -222,7 +387,9 @@ function OrganizerAnalytics() {
                         <div className="analytics-progress-track">
                             <div
                                 className="analytics-progress-fill"
-                                style={{ width: `${taskCompletionRate}%` }}
+                                style={{
+                                    width: `${taskCompletionRate}%`
+                                }}
                             />
                         </div>
 
@@ -237,11 +404,13 @@ function OrganizerAnalytics() {
                             Completed
                             <strong>{completedTasks}</strong>
                         </div>
+
                         <div>
                             <span className="task-dot progress-dot"></span>
                             In Progress
                             <strong>{inProgressTasks}</strong>
                         </div>
+
                         <div>
                             <span className="task-dot pending-dot"></span>
                             Pending
@@ -257,7 +426,7 @@ function OrganizerAnalytics() {
                         <div className="analytics-chart-heading">
                             <div>
                                 <h3>Meeting Activity</h3>
-                                <p>Meetings by month</p>
+                                <p>Meetings by month - {new Date().getFullYear()}</p>
                             </div>
                             <BarChart3 size={21} />
                         </div>
@@ -270,19 +439,29 @@ function OrganizerAnalytics() {
                                         vertical={false}
                                         stroke="var(--border)"
                                     />
+
                                     <XAxis
                                         dataKey="month"
-                                        tick={{ fill: "var(--text-secondary)", fontSize: 11 }}
+                                        tick={{
+                                            fill: "var(--text-secondary)",
+                                            fontSize: 11
+                                        }}
                                         axisLine={false}
                                         tickLine={false}
                                     />
+
                                     <YAxis
                                         allowDecimals={false}
-                                        tick={{ fill: "var(--text-secondary)", fontSize: 11 }}
+                                        tick={{
+                                            fill: "var(--text-secondary)",
+                                            fontSize: 11
+                                        }}
                                         axisLine={false}
                                         tickLine={false}
                                     />
+
                                     <Tooltip />
+
                                     <Bar
                                         dataKey="meetings"
                                         fill="#6c63ff"
@@ -304,7 +483,10 @@ function OrganizerAnalytics() {
 
                         <div className="analytics-pie-chart">
                             {meetingStatusData.length > 0 ? (
-                                <ResponsiveContainer width="100%" height="100%">
+                                <ResponsiveContainer
+                                    width="100%"
+                                    height="100%"
+                                >
                                     <PieChart>
                                         <Pie
                                             data={meetingStatusData}
@@ -316,19 +498,28 @@ function OrganizerAnalytics() {
                                             outerRadius={85}
                                             paddingAngle={4}
                                         >
-                                            {meetingStatusData.map((entry, index) => (
-                                                <Cell
-                                                    key={entry.name}
-                                                    fill={COLORS[index % COLORS.length]}
-                                                />
-                                            ))}
+                                            {meetingStatusData.map(
+                                                (entry, index) => (
+                                                    <Cell
+                                                        key={entry.name}
+                                                        fill={
+                                                            COLORS[
+                                                                index % COLORS.length
+                                                            ]
+                                                        }
+                                                    />
+                                                )
+                                            )}
                                         </Pie>
+
                                         <Tooltip />
                                         <Legend />
                                     </PieChart>
                                 </ResponsiveContainer>
                             ) : (
-                                <p className="analytics-no-data">No meeting data available.</p>
+                                <p className="analytics-no-data">
+                                    No meeting data available.
+                                </p>
                             )}
                         </div>
                     </div>
@@ -347,7 +538,10 @@ function OrganizerAnalytics() {
 
                     <div className="analytics-task-chart">
                         {taskStatusData.length > 0 ? (
-                            <ResponsiveContainer width="100%" height="100%">
+                            <ResponsiveContainer
+                                width="100%"
+                                height="100%"
+                            >
                                 <PieChart>
                                     <Pie
                                         data={taskStatusData}
@@ -358,19 +552,28 @@ function OrganizerAnalytics() {
                                         outerRadius={95}
                                         label
                                     >
-                                        {taskStatusData.map((entry, index) => (
-                                            <Cell
-                                                key={entry.name}
-                                                fill={["#20a779", "#f2a541", "#6c63ff"][index]}
-                                            />
-                                        ))}
+                                        {taskStatusData.map(
+                                            (entry, index) => (
+                                                <Cell
+                                                    key={entry.name}
+                                                    fill={[
+                                                        "#20a779",
+                                                        "#f2a541",
+                                                        "#6c63ff"
+                                                    ][index]}
+                                                />
+                                            )
+                                        )}
                                     </Pie>
+
                                     <Tooltip />
                                     <Legend />
                                 </PieChart>
                             </ResponsiveContainer>
                         ) : (
-                            <p className="analytics-no-data">No action items available.</p>
+                            <p className="analytics-no-data">
+                                No action items available.
+                            </p>
                         )}
                     </div>
                 </div>
@@ -387,24 +590,39 @@ function OrganizerAnalytics() {
 
                     {recentMeetings.length > 0 ? (
                         <div className="analytics-recent-list">
-                            {recentMeetings.map((meeting) => (
-                                <div className="analytics-recent-item" key={meeting.id}>
-                                    <div className="analytics-recent-icon">
-                                        <CalendarDays size={19} />
-                                    </div>
+                            {recentMeetings.map((meeting) => {
+                                const status = getMeetingStatus(
+                                    meeting.status
+                                );
 
-                                    <div className="analytics-recent-details">
-                                        <strong>{meeting.title}</strong>
-                                        <span>
-                                            {meeting.date} • {meeting.time}
+                                const date = getMeetingDate(meeting);
+                                const time = getMeetingTime(meeting);
+
+                                return (
+                                    <div
+                                        className="analytics-recent-item"
+                                        key={meeting.id}
+                                    >
+                                        <div className="analytics-recent-icon">
+                                            <CalendarDays size={19} />
+                                        </div>
+
+                                        <div className="analytics-recent-details">
+                                            <strong>{meeting.title}</strong>
+                                            <span>
+                                                {date || "Date not specified"}
+                                                {time ? ` • ${time}` : ""}
+                                            </span>
+                                        </div>
+
+                                        <span
+                                            className={`analytics-meeting-status ${status.toLowerCase()}`}
+                                        >
+                                            {status}
                                         </span>
                                     </div>
-
-                                    <span className={`analytics-meeting-status ${meeting.status?.toLowerCase()}`}>
-                                        {meeting.status}
-                                    </span>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     ) : (
                         <p className="analytics-no-data">

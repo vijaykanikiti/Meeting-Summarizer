@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Plus,
@@ -14,72 +14,64 @@ import {
     Trash2,
     X,
     Filter,
-    ArrowLeft
+    ArrowLeft,
+    Loader
 } from "lucide-react";
 
 import Layout from "../components/Layout";
-import "../css/ActionItems.css";
+import { getAllMeetings } from "../api/meetingApi";
+import {
+    getAllActionItems,
+    createActionItem,
+    updateActionItem,
+    deleteActionItem
+} from "../api/actionItemApi";
 
-const initialTasks = [
-    {
-        id: 1,
-        title: "Complete frontend dashboard",
-        description: "Finish the remaining dashboard components and responsive design.",
-        assignee: "David Wilson",
-        meeting: "Project Planning Meeting",
-        deadline: "2026-12-20",
-        priority: "High",
-        status: "In Progress"
-    },
-    {
-        id: 2,
-        title: "Complete backend API integration",
-        description: "Connect frontend components with backend REST APIs.",
-        assignee: "Sarah Johnson",
-        meeting: "Project Planning Meeting",
-        deadline: "2026-12-22",
-        priority: "High",
-        status: "Pending"
-    },
-    {
-        id: 3,
-        title: "Prepare project documentation",
-        description: "Prepare technical documentation for the project.",
-        assignee: "Michael Brown",
-        meeting: "Weekly Team Meeting",
-        deadline: "2026-12-25",
-        priority: "Medium",
-        status: "Pending"
-    },
-    {
-        id: 4,
-        title: "Review testing reports",
-        description: "Review the latest testing reports and identify issues.",
-        assignee: "Emma Davis",
-        meeting: "Development Review",
-        deadline: "2026-12-18",
-        priority: "Low",
-        status: "Completed"
-    }
-];
+import "../css/ActionItems.css";
+import API_BASE_URL from "../api/config";
 
 const emptyForm = {
     title: "",
     description: "",
-    assignee: "",
-    meeting: "",
+    assignedToUserId: "",
+    meetingId: "",
     deadline: "",
-    priority: "Medium",
-    status: "Pending"
+    priority: "MEDIUM",
+    status: "PENDING"
+};
+
+const getArray = (response) => {
+    if (Array.isArray(response)) return response;
+    if (Array.isArray(response?.data)) return response.data;
+    if (Array.isArray(response?.content)) return response.content;
+    if (Array.isArray(response?.data?.content)) return response.data.content;
+    return [];
+};
+
+const normalizeStatus = (status) => {
+    const value = String(status || "PENDING").toUpperCase().replaceAll("_", " ");
+
+    if (value.includes("PROGRESS")) return "In Progress";
+    if (value.includes("COMPLETE")) return "Completed";
+
+    return "Pending";
+};
+
+const normalizePriority = (priority) => {
+    const value = String(priority || "MEDIUM").toUpperCase();
+
+    if (value.includes("HIGH")) return "High";
+    if (value.includes("LOW")) return "Low";
+
+    return "Medium";
 };
 
 function ActionItems() {
     const navigate = useNavigate();
 
-    const [tasks, setTasks] = useState(() => {
-        const saved = localStorage.getItem("meetmind-action-items");
-        return saved ? JSON.parse(saved) : initialTasks;
-    });
+    const [tasks, setTasks] = useState([]);
+    const [meetings, setMeetings] = useState([]);
+    const [users, setUsers] = useState([]);
 
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
@@ -88,106 +80,272 @@ function ActionItems() {
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [deleteId, setDeleteId] = useState(null);
+
     const [formData, setFormData] = useState(emptyForm);
     const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
+
+    const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
+
+    // Load tasks, meetings and registered users.
+    const loadData = async () => {
+        try {
+            const [taskResponse, meetingResponse, userResponse] =
+                await Promise.all([
+                    getAllActionItems(),
+                    getAllMeetings(),
+                    fetch(`${API_BASE_URL}/api/users`).then(async response => {
+                      if (!response.ok) {
+                         throw new Error("Unable to load users");
+                             }
+                                 return response.json();
+                    })
+                ]);
+
+            setTasks(getArray(taskResponse));
+            setMeetings(getArray(meetingResponse));
+            setUsers(getArray(userResponse));
+        } catch (err) {
+            console.error("Action items loading error:", err);
+            setNotice(
+                err.response?.data?.message ||
+                err.message ||
+                "Unable to load action items."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
 
     useEffect(() => {
-        localStorage.setItem("meetmind-action-items", JSON.stringify(tasks));
-    }, [tasks]);
+        loadData();
+    }, []);
 
-    const completedTasks = tasks.filter(t => t.status === "Completed").length;
-    const pendingTasks = tasks.filter(t => t.status === "Pending").length;
-    const progressTasks = tasks.filter(t => t.status === "In Progress").length;
+    const getUserName = (task) => {
+        if (task.assignedTo?.name) return task.assignedTo.name;
+        if (task.assignee) return task.assignee;
+        if (task.assignedToName) return task.assignedToName;
 
-    const filteredTasks = tasks.filter(task => {
-        const matchesSearch =
-            task.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            task.assignee.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            task.meeting.toLowerCase().includes(searchTerm.toLowerCase());
+        const user = users.find(
+            item => String(item.id) === String(task.assignedToUserId)
+        );
 
-        const matchesStatus =
-            statusFilter === "All" || task.status === statusFilter;
+        return user?.name || user?.fullName || "Unassigned";
+    };
 
-        const matchesPriority =
-            priorityFilter === "All" || task.priority === priorityFilter;
+    const getMeetingName = (task) => {
+        if (task.meeting?.title) return task.meeting.title;
+        if (task.meetingTitle) return task.meetingTitle;
 
-        return matchesSearch && matchesStatus && matchesPriority;
-    });
+        const meeting = meetings.find(
+            item => String(item.id) === String(task.meetingId)
+        );
+
+        return meeting?.title || "Not linked";
+    };
+
+    const getTaskStatus = (task) => normalizeStatus(task.status);
+    const getTaskPriority = (task) => normalizePriority(task.priority);
+
+    const completedTasks = tasks.filter(
+        task => getTaskStatus(task) === "Completed"
+    ).length;
+
+    const pendingTasks = tasks.filter(
+        task => getTaskStatus(task) === "Pending"
+    ).length;
+
+    const progressTasks = tasks.filter(
+        task => getTaskStatus(task) === "In Progress"
+    ).length;
+
+    const filteredTasks = useMemo(() => {
+        return tasks.filter(task => {
+            const title = String(task.title || "").toLowerCase();
+            const description = String(task.description || "").toLowerCase();
+
+            const assignee = String(
+                task.assignedTo?.name ||
+                task.assignee ||
+                task.assignedToName ||
+                ""
+            ).toLowerCase();
+
+            const meeting = String(
+                task.meeting?.title ||
+                task.meetingTitle ||
+                ""
+            ).toLowerCase();
+
+            const keyword = searchTerm.toLowerCase();
+
+            const matchesSearch =
+                title.includes(keyword) ||
+                description.includes(keyword) ||
+                assignee.includes(keyword) ||
+                meeting.includes(keyword);
+
+            const matchesStatus =
+                statusFilter === "All" ||
+                getTaskStatus(task) === statusFilter;
+
+            const matchesPriority =
+                priorityFilter === "All" ||
+                getTaskPriority(task) === priorityFilter;
+
+            return matchesSearch && matchesStatus && matchesPriority;
+        });
+    }, [tasks, searchTerm, statusFilter, priorityFilter, users, meetings]);
 
     const openAddModal = () => {
         setEditingId(null);
-        setFormData(emptyForm);
+        setFormData({ ...emptyForm });
         setError("");
         setShowModal(true);
     };
 
     const openEditModal = (task) => {
         setEditingId(task.id);
-        setFormData({ ...task });
+
+        setFormData({
+            title: task.title || "",
+            description: task.description || "",
+            assignedToUserId: String(
+                task.assignedToUserId ||
+                task.assignedTo?.id ||
+                ""
+            ),
+            meetingId: String(
+                task.meetingId ||
+                task.meeting?.id ||
+                ""
+            ),
+            deadline: task.dueDate
+                ? String(task.dueDate).substring(0, 10)
+                : "",
+            priority: getTaskPriority(task).toUpperCase(),
+            status: getTaskStatus(task).toUpperCase().replaceAll(" ", "_")
+        });
+
         setError("");
         setShowModal(true);
     };
 
     const handleChange = (e) => {
-        setFormData({
-            ...formData,
-            [e.target.name]: e.target.value
-        });
+        const { name, value } = e.target;
+
+        setFormData(previous => ({
+            ...previous,
+            [name]: value
+        }));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!formData.title.trim() || !formData.assignee.trim() || !formData.deadline) {
-            setError("Please fill in the task title, assignee, and deadline.");
+        if (
+            !formData.title.trim() ||
+            !formData.assignedToUserId ||
+            !formData.deadline
+        ) {
+            setError(
+                "Please fill in the task title, assignee, and deadline."
+            );
             return;
         }
 
-        if (editingId) {
-            setTasks(previous =>
-                previous.map(task =>
-                    task.id === editingId
-                        ? { ...formData, id: editingId }
-                        : task
-                )
-            );
-        } else {
-            setTasks(previous => [
-                {
-                    ...formData,
-                    id: Date.now()
-                },
-                ...previous
-            ]);
-        }
+        const taskData = {
+            title: formData.title.trim(),
+            description: formData.description.trim(),
+            assignedToUserId: Number(formData.assignedToUserId),
+            meetingId: formData.meetingId
+                ? Number(formData.meetingId)
+                : null,
+            dueDate: formData.deadline,
+            priority: formData.priority,
+            status: formData.status
+        };
 
-        setShowModal(false);
-        setEditingId(null);
-        setFormData(emptyForm);
+        setSubmitting(true);
         setError("");
+
+        try {
+            if (editingId) {
+                await updateActionItem(editingId, taskData);
+                setNotice("Action item updated successfully.");
+            } else {
+                await createActionItem(taskData);
+                setNotice("Action item created successfully.");
+            }
+
+            await loadData();
+
+            setShowModal(false);
+            setEditingId(null);
+            setFormData({ ...emptyForm });
+        } catch (err) {
+            console.error("Saving action item failed:", err);
+
+            setError(
+                err.response?.data?.message ||
+                "Unable to save action item. Check the backend API."
+            );
+        } finally {
+            setSubmitting(false);
+        }
     };
 
-    const updateStatus = (id, status) => {
-        setTasks(previous =>
-            previous.map(task =>
-                task.id === id ? { ...task, status } : task
-            )
-        );
+    const updateStatus = async (task, status) => {
+        const taskData = {
+            title: task.title,
+            description: task.description || "",
+            assignedToUserId: task.assignedToUserId || task.assignedTo?.id,
+            meetingId: task.meetingId || task.meeting?.id || null,
+            dueDate: task.dueDate,
+            priority: String(task.priority || "MEDIUM").toUpperCase(),
+            status: status.toUpperCase().replaceAll(" ", "_")
+        };
+
+        try {
+            await updateActionItem(task.id, taskData);
+            setNotice("Task status updated successfully.");
+            await loadData();
+        } catch (err) {
+            console.error("Status update failed:", err);
+            setNotice(
+                err.response?.data?.message ||
+                "Unable to update task status."
+            );
+        }
     };
 
-    const deleteTask = () => {
-        setTasks(previous => previous.filter(task => task.id !== deleteId));
-        setDeleteId(null);
+    const confirmDelete = async () => {
+        try {
+            await deleteActionItem(deleteId);
+            setTasks(previous =>
+                previous.filter(task => task.id !== deleteId)
+            );
+            setNotice("Action item deleted successfully.");
+            setDeleteId(null);
+        } catch (err) {
+            console.error("Delete failed:", err);
+            setNotice(
+                err.response?.data?.message ||
+                "Unable to delete action item."
+            );
+        }
     };
 
     const formatDate = (date) => {
         if (!date) return "No deadline";
 
-        return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "short",
-            year: "numeric"
-        });
+        return new Date(`${String(date).substring(0, 10)}T00:00:00`)
+            .toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric"
+            });
     };
 
     return (
@@ -207,10 +365,21 @@ function ActionItems() {
                         <p>Assign, organize, and track tasks from your meetings.</p>
                     </div>
 
-                    <button className="action-add-btn" onClick={openAddModal}>
+                    <button
+                        className="action-add-btn"
+                        onClick={openAddModal}
+                    >
                         <Plus size={19} /> Create Action Item
                     </button>
                 </div>
+
+                {notice && (
+                    <div className="action-notice">
+                        <AlertCircle size={17} />
+                        {notice}
+                        <button onClick={() => setNotice("")}>×</button>
+                    </div>
+                )}
 
                 <div className="action-stats-grid">
                     <div className="action-stat-card">
@@ -299,7 +468,12 @@ function ActionItems() {
                         </div>
                     </div>
 
-                    {filteredTasks.length > 0 ? (
+                    {loading ? (
+                        <div className="action-empty">
+                            <Loader size={30} />
+                            <p>Loading action items...</p>
+                        </div>
+                    ) : filteredTasks.length > 0 ? (
                         <div className="action-table-wrapper">
                             <table className="action-table">
                                 <thead>
@@ -315,70 +489,77 @@ function ActionItems() {
                                 </thead>
 
                                 <tbody>
-                                    {filteredTasks.map(task => (
-                                        <tr key={task.id}>
-                                            <td>
-                                                <div className="action-task-title">
-                                                    <strong>{task.title}</strong>
-                                                    <span>{task.description}</span>
-                                                </div>
-                                            </td>
+                                    {filteredTasks.map(task => {
+                                        const status = getTaskStatus(task);
+                                        const priority = getTaskPriority(task);
 
-                                            <td>
-                                                <div className="action-member">
-                                                    <User size={16} />
-                                                    {task.assignee}
-                                                </div>
-                                            </td>
+                                        return (
+                                            <tr key={task.id}>
+                                                <td>
+                                                    <div className="action-task-title">
+                                                        <strong>{task.title}</strong>
+                                                        <span>{task.description}</span>
+                                                    </div>
+                                                </td>
 
-                                            <td>{task.meeting || "Not linked"}</td>
+                                                <td>
+                                                    <div className="action-member">
+                                                        <User size={16} />
+                                                        {getUserName(task)}
+                                                    </div>
+                                                </td>
 
-                                            <td>
-                                                <div className="action-deadline">
-                                                    <CalendarDays size={15} />
-                                                    {formatDate(task.deadline)}
-                                                </div>
-                                            </td>
+                                                <td>{getMeetingName(task)}</td>
 
-                                            <td>
-                                                <span className={`action-priority ${task.priority.toLowerCase()}`}>
-                                                    {task.priority}
-                                                </span>
-                                            </td>
+                                                <td>
+                                                    <div className="action-deadline">
+                                                        <CalendarDays size={15} />
+                                                        {formatDate(task.dueDate)}
+                                                    </div>
+                                                </td>
 
-                                            <td>
-                                                <select
-                                                    className={`action-status-select ${task.status.toLowerCase().replace(" ", "-")}`}
-                                                    value={task.status}
-                                                    onChange={e => updateStatus(task.id, e.target.value)}
-                                                >
-                                                    <option value="Pending">Pending</option>
-                                                    <option value="In Progress">In Progress</option>
-                                                    <option value="Completed">Completed</option>
-                                                </select>
-                                            </td>
+                                                <td>
+                                                    <span className={`action-priority ${priority.toLowerCase()}`}>
+                                                        {priority}
+                                                    </span>
+                                                </td>
 
-                                            <td>
-                                                <div className="action-row-buttons">
-                                                    <button
-                                                        className="action-edit-btn"
-                                                        title="Edit task"
-                                                        onClick={() => openEditModal(task)}
+                                                <td>
+                                                    <select
+                                                        className={`action-status-select ${status.toLowerCase().replace(" ", "-")}`}
+                                                        value={status}
+                                                        onChange={e =>
+                                                            updateStatus(task, e.target.value)
+                                                        }
                                                     >
-                                                        <Pencil size={16} />
-                                                    </button>
+                                                        <option value="Pending">Pending</option>
+                                                        <option value="In Progress">In Progress</option>
+                                                        <option value="Completed">Completed</option>
+                                                    </select>
+                                                </td>
 
-                                                    <button
-                                                        className="action-delete-btn"
-                                                        title="Delete task"
-                                                        onClick={() => setDeleteId(task.id)}
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                                <td>
+                                                    <div className="action-row-buttons">
+                                                        <button
+                                                            className="action-edit-btn"
+                                                            title="Edit task"
+                                                            onClick={() => openEditModal(task)}
+                                                        >
+                                                            <Pencil size={16} />
+                                                        </button>
+
+                                                        <button
+                                                            className="action-delete-btn"
+                                                            title="Delete task"
+                                                            onClick={() => setDeleteId(task.id)}
+                                                        >
+                                                            <Trash2 size={16} />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                         </div>
@@ -387,7 +568,10 @@ function ActionItems() {
                             <ListChecks size={38} />
                             <h3>No action items found</h3>
                             <p>Create a task or change your search filters.</p>
-                            <button className="action-add-btn" onClick={openAddModal}>
+                            <button
+                                className="action-add-btn"
+                                onClick={openAddModal}
+                            >
                                 <Plus size={17} /> Create Action Item
                             </button>
                         </div>
@@ -395,14 +579,28 @@ function ActionItems() {
                 </div>
 
                 {showModal && (
-                    <div className="action-modal-overlay" onClick={() => setShowModal(false)}>
-                        <div className="action-modal" onClick={e => e.stopPropagation()}>
+                    <div
+                        className="action-modal-overlay"
+                        onClick={() => setShowModal(false)}
+                    >
+                        <div
+                            className="action-modal"
+                            onClick={e => e.stopPropagation()}
+                        >
                             <div className="action-modal-header">
                                 <div>
-                                    <h3>{editingId ? "Edit Action Item" : "Create Action Item"}</h3>
+                                    <h3>
+                                        {editingId
+                                            ? "Edit Action Item"
+                                            : "Create Action Item"}
+                                    </h3>
                                     <p>Enter task information and assign responsibility.</p>
                                 </div>
-                                <button onClick={() => setShowModal(false)}>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setShowModal(false)}
+                                >
                                     <X size={20} />
                                 </button>
                             </div>
@@ -414,6 +612,7 @@ function ActionItems() {
                                     value={formData.title}
                                     onChange={handleChange}
                                     placeholder="Enter task title"
+                                    required
                                 />
 
                                 <label>Description</label>
@@ -426,22 +625,29 @@ function ActionItems() {
                                 />
 
                                 <label>Assign To *</label>
-                                <input
-                                    name="assignee"
-                                    value={formData.assignee}
+                                <select
+                                    name="assignedToUserId"
+                                    value={formData.assignedToUserId}
                                     onChange={handleChange}
-                                    placeholder="Enter team member name"
-                                />
+                                    required
+                                >
+                                    <option value="">Select team member</option>
+                                    {users.map(user => (
+                                        <option key={user.id} value={user.id}>
+                                            {user.name || user.fullName || user.email}
+                                        </option>
+                                    ))}
+                                </select>
 
                                 <label>Related Meeting</label>
                                 <select
-                                    name="meeting"
-                                    value={formData.meeting}
+                                    name="meetingId"
+                                    value={formData.meetingId}
                                     onChange={handleChange}
                                 >
                                     <option value="">Select meeting</option>
-                                    {meetingsForForm().map(meeting => (
-                                        <option key={meeting.id} value={meeting.title}>
+                                    {meetings.map(meeting => (
+                                        <option key={meeting.id} value={meeting.id}>
                                             {meeting.title}
                                         </option>
                                     ))}
@@ -455,6 +661,7 @@ function ActionItems() {
                                             name="deadline"
                                             value={formData.deadline}
                                             onChange={handleChange}
+                                            required
                                         />
                                     </div>
 
@@ -465,9 +672,9 @@ function ActionItems() {
                                             value={formData.priority}
                                             onChange={handleChange}
                                         >
-                                            <option>Low</option>
-                                            <option>Medium</option>
-                                            <option>High</option>
+                                            <option value="LOW">Low</option>
+                                            <option value="MEDIUM">Medium</option>
+                                            <option value="HIGH">High</option>
                                         </select>
                                     </div>
                                 </div>
@@ -478,12 +685,14 @@ function ActionItems() {
                                     value={formData.status}
                                     onChange={handleChange}
                                 >
-                                    <option>Pending</option>
-                                    <option>In Progress</option>
-                                    <option>Completed</option>
+                                    <option value="PENDING">Pending</option>
+                                    <option value="IN_PROGRESS">In Progress</option>
+                                    <option value="COMPLETED">Completed</option>
                                 </select>
 
-                                {error && <p className="action-form-error">{error}</p>}
+                                {error && (
+                                    <p className="action-form-error">{error}</p>
+                                )}
 
                                 <div className="action-modal-footer">
                                     <button
@@ -493,8 +702,17 @@ function ActionItems() {
                                     >
                                         Cancel
                                     </button>
-                                    <button type="submit" className="action-submit-btn">
-                                        {editingId ? "Update Task" : "Create Task"}
+
+                                    <button
+                                        type="submit"
+                                        className="action-submit-btn"
+                                        disabled={submitting}
+                                    >
+                                        {submitting
+                                            ? "Saving..."
+                                            : editingId
+                                                ? "Update Task"
+                                                : "Create Task"}
                                     </button>
                                 </div>
                             </form>
@@ -508,8 +726,11 @@ function ActionItems() {
                             <div className="action-delete-icon">
                                 <Trash2 size={25} />
                             </div>
+
                             <h3>Delete Action Item?</h3>
-                            <p>This task will be permanently removed from your task list.</p>
+                            <p>
+                                This task will be permanently removed from your task list.
+                            </p>
 
                             <div className="action-modal-footer">
                                 <button
@@ -518,9 +739,10 @@ function ActionItems() {
                                 >
                                     Cancel
                                 </button>
+
                                 <button
                                     className="action-confirm-delete-btn"
-                                    onClick={deleteTask}
+                                    onClick={confirmDelete}
                                 >
                                     Delete Task
                                 </button>
@@ -532,10 +754,6 @@ function ActionItems() {
             </div>
         </Layout>
     );
-
-    function meetingsForForm() {
-        return JSON.parse(localStorage.getItem("meetmind-meetings") || "[]");
-    }
 }
 
 export default ActionItems;

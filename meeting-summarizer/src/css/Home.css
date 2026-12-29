@@ -1019,3 +1019,201 @@
         padding: 45px 15px;
     }
 }
+
+
+
+
+
+/* =================================
+   MEETMIND FOOTER - IMPROVED DESIGN
+================================= */
+
+.home-footer {
+    width: 100%;
+    background: var(--card-bg, #ffffff);
+    border-top: 1px solid rgba(128, 128, 128, 0.15);
+    padding: 55px 7% 20px;
+}
+
+/* Footer Main Grid */
+
+.footer-main {
+    display: grid;
+    grid-template-columns: 1.8fr repeat(4, 1fr);
+    gap: 40px;
+    align-items: start;
+    padding-bottom: 45px;
+}
+
+/* Brand Section */
+
+.footer-brand {
+    max-width: 300px;
+}
+
+.footer-brand .home-logo {
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+.footer-brand p {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #858995;
+    margin-bottom: 20px;
+}
+
+/* Footer Headings */
+
+.footer-column h4 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-color, #202638);
+    margin: 5px 0 22px;
+}
+
+/* Footer Links */
+
+.footer-column {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.footer-column a {
+    font-size: 14px;
+    color: #858995;
+    text-decoration: none;
+    transition: all 0.3s ease;
+    width: fit-content;
+}
+
+.footer-column a:hover {
+    color: #7655e9;
+    transform: translateX(4px);
+}
+
+/* Social Media */
+
+.footer-socials {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.footer-socials a {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 10px;
+    background: #f1efff;
+    border: 1px solid #e5e0ff;
+    color: #7655e9;
+    font-size: 18px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.3s ease;
+}
+
+.footer-socials a:hover {
+    background: #7655e9;
+    color: #ffffff;
+    border-color: #7655e9;
+    transform: translateY(-5px);
+    box-shadow: 0 5px 15px rgba(118, 85, 233, 0.2);
+}
+
+/* Footer Bottom */
+
+.footer-bottom {
+    border-top: 1px solid rgba(128, 128, 128, 0.2);
+    padding-top: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+}
+
+.footer-bottom p {
+    font-size: 13px;
+    color: #858995;
+    margin: 0;
+}
+
+.footer-powered {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+/* =================================
+   RESPONSIVE DESIGN
+================================= */
+
+@media (max-width: 1100px) {
+    .footer-main {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 35px;
+    }
+
+    .footer-brand {
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 650px) {
+    .home-footer {
+        padding: 40px 6% 20px;
+    }
+
+    .footer-main {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 35px 20px;
+    }
+
+    .footer-brand {
+        grid-column: 1 / -1;
+    }
+
+    .footer-bottom {
+        flex-direction: column;
+        text-align: center;
+        gap: 12px;
+    }
+}
+
+@media (max-width: 380px) {
+    .footer-main {
+        grid-template-columns: 1fr;
+    }
+
+    .footer-brand {
+        grid-column: auto;
+    }
+}
+
+
+
+.footer-legal-links {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 25px;
+    margin-top: 20px;
+}
+
+.footer-legal-links a {
+    color: #94a3b8;
+    text-decoration: none;
+    font-size: 14px;
+    transition: color 0.3s ease;
+}
+
+.footer-legal-links a:hover {
+    color: #818cf8;
+}

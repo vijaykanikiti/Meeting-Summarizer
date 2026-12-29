@@ -1,6 +1,7 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+
 import {
     Mail,
     Lock,
@@ -18,23 +19,115 @@ import {
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import "../css/Login.css";
+import API_BASE_URL from "../api/config";
 
 function Login() {
+
     const navigate = useNavigate();
     const { theme, toggleTheme } = useTheme();
-    const { login } = useAuth();
+
+    const { login, loginWithGoogle } = useAuth();
+
+    const googleProcessing = useRef(false);
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [role, setRole] = useState("organizer");
     const [showPassword, setShowPassword] = useState(false);
     const [rememberMe, setRememberMe] = useState(true);
     const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
 
-    const handleLogin = (e) => {
+    // Navigate according to user role
+    const redirectUser = (loggedInUser) => {
+
+        const role = String(loggedInUser.role).toLowerCase();
+
+        if (role === "admin") {
+            navigate("/admin", { replace: true });
+        } else if (role === "organizer") {
+            navigate("/organizer", { replace: true });
+        } else if (role === "member") {
+            navigate("/member", { replace: true });
+        } else {
+            setError("Invalid account role.");
+        }
+    };
+
+    // Handle Google authentication callback
+    useEffect(() => {
+
+        const params = new URLSearchParams(window.location.search);
+
+        if (params.get("google") !== "success") {
+            return;
+        }
+
+        if (googleProcessing.current) {
+            return;
+        }
+
+        googleProcessing.current = true;
+
+        const completeGoogleLogin = async () => {
+
+            try {
+                setLoading(true);
+                setError("");
+
+                const loggedInUser = await loginWithGoogle(true);
+
+                // Remove Google callback query parameter
+                window.history.replaceState(
+                    {},
+                    document.title,
+                    window.location.pathname
+                );
+
+                redirectUser(loggedInUser);
+
+            } catch (err) {
+
+                console.error("Google login failed:", err);
+
+                setError(
+                    err.message ||
+                    "Google login failed. Please try again."
+                );
+
+                window.history.replaceState(
+                    {},
+                    document.title,
+                    window.location.pathname
+                );
+
+            } finally {
+                setLoading(false);
+                googleProcessing.current = false;
+            }
+        };
+
+        completeGoogleLogin();
+
+    }, []);
+
+    // Start Google authentication
+    const handleGoogleLogin = () => {
+
+        setError("");
+        setLoading(true);
+
+        window.location.href =
+    `${API_BASE_URL}/oauth2/authorization/google`;
+    };
+
+    // Normal email/password login
+    const handleLogin = async (e) => {
+
         e.preventDefault();
 
-        if (!email || !password) {
+        setError("");
+
+        if (!email.trim() || !password) {
             setError("Please enter your email and password.");
             return;
         }
@@ -44,21 +137,36 @@ function Login() {
             return;
         }
 
-        const name = email.split("@")[0];
+        try {
 
-        login(
-            {
+            setLoading(true);
+
+            const loggedInUser = await login(
                 email,
-                name,
-                role
-            },
-            rememberMe
-        );
+                password,
+                rememberMe
+            );
 
-        navigate(`/${role}`);
+            redirectUser(loggedInUser);
+
+        } catch (err) {
+
+            console.error("Login failed:", err);
+
+            setError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                err.message ||
+                "Login failed. Please check your email and password."
+            );
+
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
+
         <div className="login-page">
 
             <div className="login-left">
@@ -89,6 +197,7 @@ function Login() {
                     </p>
 
                     <div className="login-benefits">
+
                         <div>
                             <CheckCircle size={19} />
                             Automatic meeting transcription
@@ -103,9 +212,11 @@ function Login() {
                             <CheckCircle size={19} />
                             Smart action item tracking
                         </div>
+
                     </div>
 
                     <div className="login-illustration">
+
                         <div className="illustration-icon">
                             <Brain size={38} />
                         </div>
@@ -118,6 +229,7 @@ function Login() {
                         <div className="illustration-file">
                             <FileText size={24} />
                         </div>
+
                     </div>
 
                 </div>
@@ -136,7 +248,10 @@ function Login() {
                     type="button"
                     aria-label="Toggle theme"
                 >
-                    {theme === "light" ? <Moon size={20} /> : <Sun size={20} />}
+                    {theme === "light"
+                        ? <Moon size={20} />
+                        : <Sun size={20} />
+                    }
                 </button>
 
                 <div className="login-form-container">
@@ -149,61 +264,68 @@ function Login() {
                     <form onSubmit={handleLogin}>
 
                         <div className="login-field">
+
                             <label>Email Address</label>
 
                             <div className="login-input-wrapper">
+
                                 <Mail size={19} />
 
                                 <input
                                     type="email"
                                     placeholder="Enter your email"
                                     value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
+                                    onChange={(e) =>
+                                        setEmail(e.target.value)
+                                    }
+                                    autoComplete="email"
+                                    required
                                 />
+
                             </div>
+
                         </div>
 
                         <div className="login-field">
+
                             <label>Password</label>
 
                             <div className="login-input-wrapper">
+
                                 <Lock size={19} />
 
                                 <input
                                     type={showPassword ? "text" : "password"}
                                     placeholder="Enter your password"
                                     value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
+                                    onChange={(e) =>
+                                        setPassword(e.target.value)
+                                    }
+                                    autoComplete="current-password"
+                                    required
                                 />
 
                                 <button
                                     type="button"
                                     className="password-toggle"
-                                    onClick={() => setShowPassword(!showPassword)}
+                                    onClick={() =>
+                                        setShowPassword(!showPassword)
+                                    }
                                 >
                                     {showPassword
                                         ? <EyeOff size={19} />
                                         : <Eye size={19} />
                                     }
                                 </button>
+
                             </div>
-                        </div>
 
-                        <div className="login-field">
-                            <label>Select Your Role</label>
-
-                            <select
-                                value={role}
-                                onChange={(e) => setRole(e.target.value)}
-                            >
-                                <option value="admin">Admin</option>
-                                <option value="organizer">Meeting Organizer</option>
-                                <option value="member">Team Member</option>
-                            </select>
                         </div>
 
                         <div className="login-options">
+
                             <label className="remember-label">
+
                                 <input
                                     type="checkbox"
                                     checked={rememberMe}
@@ -211,12 +333,15 @@ function Login() {
                                         setRememberMe(e.target.checked)
                                     }
                                 />
+
                                 Remember me
+
                             </label>
 
                             <Link to="/forgot-password">
                                 Forgot password?
                             </Link>
+
                         </div>
 
                         {error && (
@@ -225,16 +350,66 @@ function Login() {
                             </div>
                         )}
 
-                        <button type="submit" className="login-submit-btn">
-                            Sign In
-                            <ArrowRight size={19} />
+                        <button
+                            type="submit"
+                            className="login-submit-btn"
+                            disabled={loading}
+                        >
+                            {loading ? "Signing In..." : "Sign In"}
+
+                            {!loading && <ArrowRight size={19} />}
+
                         </button>
 
                     </form>
 
+                    <div className="google-divider">
+                        <span>OR CONTINUE WITH</span>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="google-login-btn"
+                        onClick={handleGoogleLogin}
+                        disabled={loading}
+                    >
+
+                        <svg
+                            width="20"
+                            height="20"
+                            viewBox="0 0 48 48"
+                            aria-hidden="true"
+                        >
+                            <path
+                                fill="#EA4335"
+                                d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                            />
+                            <path
+                                fill="#4285F4"
+                                d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.73 7.18l7.2 5.59c4.2-3.88 7.57-9.62 7.57-17.24z"
+                            />
+                            <path
+                                fill="#FBBC05"
+                                d="M10.54 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.9 23.9 0 0 0 0 21.56l7.98-6.19z"
+                            />
+                            <path
+                                fill="#34A853"
+                                d="M24 48c6.48 0 11.93-2.13 15.41-5.79l-7.2-5.59c-2 1.35-4.55 2.13-8.21 2.13-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                            />
+                        </svg>
+
+                        Continue with Google
+
+                    </button>
+
                     <div className="login-register">
+
                         Don't have an account?
-                        <Link to="/register"> Create Account</Link>
+
+                        <Link to="/register">
+                            {" "}Create Account
+                        </Link>
+
                     </div>
 
                     <div className="login-security">

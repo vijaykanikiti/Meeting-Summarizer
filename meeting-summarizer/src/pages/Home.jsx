@@ -549,54 +549,153 @@ function Home() {
             </section>
 
 
-            {/* FOOTER */}
+          {/* FOOTER */}
 
-            <footer className="home-footer">
+<footer className="home-footer">
 
-                <div className="footer-main">
+    <div className="footer-main">
 
-                    <div className="footer-brand">
+        {/* BRAND SECTION */}
 
-                        <Link to="/" className="home-logo">
-                            <div className="home-logo-icon">M</div>
-                            <span>Meet<span className="logo-highlight">Mind</span></span>
-                        </Link>
+        <div className="footer-brand">
 
-                        <p>
-                            Transform your meetings into meaningful
-                            actions with intelligent AI technology.
-                        </p>
+            <Link to="/" className="home-logo">
+                <div className="home-logo-icon">M</div>
+                <span>
+                    Meet<span className="logo-highlight">Mind</span>
+                </span>
+            </Link>
 
-                    </div>
+            <p>
+                Transform your meetings into meaningful
+                actions with intelligent AI technology.
+            </p>
 
-                    <div className="footer-column">
-                        <h4>Platform</h4>
-                        <a href="#features">Features</a>
-                        <a href="#how-it-works">How It Works</a>
-                        <Link to="/login">Login</Link>
-                    </div>
+            {/* SOCIAL MEDIA LINKS */}
 
-                    <div className="footer-column">
-                        <h4>Account</h4>
-                        <Link to="/register">Create Account</Link>
-                        <Link to="/login">Sign In</Link>
-                    </div>
+            
+<div className="footer-socials">
 
-                    <div className="footer-column">
-                        <h4>Contact</h4>
-                        <a href="mailto:support@meetmind.ai">Support</a>
-                        <a href="#about">About Us</a>
-                    </div>
+    <a
+        href="https://www.facebook.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Facebook"
+    >
+        f
+    </a>
 
-                </div>
+    <a
+        href="https://www.instagram.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Instagram"
+    >
+        ◎
+    </a>
 
-                <div className="footer-bottom">
-                    <p>© 2026 MeetMind AI. All rights reserved.</p>
-                    <p>Powered by Artificial Intelligence <Sparkles size={14} /></p>
-                </div>
+    <a
+        href="https://www.linkedin.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="LinkedIn"
+    >
+        in
+    </a>
 
-            </footer>
+    <a
+        href="https://www.youtube.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="YouTube"
+    >
+        ▶
+    </a>
 
+</div>
+
+
+        </div>
+
+
+        {/* PLATFORM */}
+
+        <div className="footer-column">
+
+            <h4>Platform</h4>
+
+            <a href="#features">Features</a>
+            <a href="#how-it-works">How It Works</a>
+            <Link to="/login">Login</Link>
+
+        </div>
+
+
+        {/* ACCOUNT */}
+
+        <div className="footer-column">
+
+            <h4>Account</h4>
+
+            <Link to="/register">Create Account</Link>
+            <Link to="/login">Sign In</Link>
+
+        </div>
+
+
+        {/* CONTACT */}
+
+        <div className="footer-column">
+
+            <h4>Contact</h4>
+
+            <a href="mailto:support@meetmind.ai">
+                Support
+            </a>
+
+            <a href="#about">About Us</a>
+
+        </div>
+
+
+        {/* LEGAL */}
+
+        <div className="footer-column">
+
+            <h4>Legal</h4>
+
+            <Link to="/terms-and-conditions">
+                Terms & Conditions
+            </Link>
+
+            <Link to="/privacy-policy">
+                Privacy Policy
+            </Link>
+
+            <Link to="/cookie-policy">
+                 Cookie Policy
+            </Link>
+        </div>
+
+    </div>
+
+
+    {/* FOOTER BOTTOM */}
+
+    <div className="footer-bottom">
+
+        <p>
+            © 2026 MeetMind AI. All rights reserved.
+        </p>
+
+        <p className="footer-powered">
+            
+            
+        </p>
+
+    </div>
+
+</footer>
         </div>
 
     );

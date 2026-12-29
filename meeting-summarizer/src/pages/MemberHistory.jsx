@@ -12,10 +12,11 @@ import {
     X,
     CheckCircle,
     FileText,
-    ListChecks,
     Filter
 } from "lucide-react";
+
 import Layout from "../components/Layout";
+import { getAllMeetings } from "../api/meetingApi";
 import "../css/MemberHistory.css";
 
 function MemberHistory() {
@@ -23,16 +24,112 @@ function MemberHistory() {
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [selectedMeeting, setSelectedMeeting] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
+    // Convert different API response formats into an array
+    const getArray = (response) => {
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response?.data)) return response.data;
+        if (Array.isArray(response?.content)) return response.content;
+        if (Array.isArray(response?.data?.content)) {
+            return response.data.content;
+        }
+        return [];
+    };
+
+    // Convert backend status into frontend status
+    const normalizeStatus = (status) => {
+        const value = String(status || "").toUpperCase();
+
+        switch (value) {
+            case "COMPLETED":
+                return "Completed";
+            case "CANCELLED":
+                return "Cancelled";
+            case "PROCESSING":
+            case "IN_PROGRESS":
+                return "Processing";
+            case "SCHEDULED":
+                return "Scheduled";
+            default:
+                return status || "Unknown";
+        }
+    };
+
+    // Load meetings from Spring Boot backend
     useEffect(() => {
-        const savedMeetings = JSON.parse(
-            localStorage.getItem("meetmind-meetings") || "[]"
-        );
+        const fetchMeetings = async () => {
+            try {
+                setLoading(true);
+                setError("");
 
-        setMeetings(savedMeetings);
+                const response = await getAllMeetings();
+                const meetingList = getArray(response);
+
+                const formattedMeetings = meetingList.map((meeting) => {
+                    const participants = Array.isArray(meeting.participants)
+                        ? meeting.participants
+                        : [];
+
+                    const description = meeting.description || "";
+
+                    // Extract agenda from description if it was saved there
+                    let agenda = meeting.agenda || [];
+
+                    if (
+                        (!agenda || agenda.length === 0) &&
+                        description.includes("Agenda:")
+                    ) {
+                        const agendaText = description
+                            .split("Agenda:")
+                            .slice(1)
+                            .join("Agenda:");
+
+                        agenda = agendaText
+                            .split("\n")
+                            .map(item => item.trim())
+                            .filter(Boolean);
+                    }
+
+                    return {
+                        ...meeting,
+                        id: meeting.id,
+                        title: meeting.title || "Untitled Meeting",
+                        date: meeting.meetingDate || meeting.date || "",
+                        time: meeting.meetingTime || meeting.time || "",
+                        type: meeting.meetingType || meeting.type || "Audio",
+                        description,
+                        agenda,
+                        participants: participants.length,
+                        participantNames: participants.map(item =>
+                            typeof item === "string"
+                                ? item
+                                : item?.name || item?.fullName || "Participant"
+                        ),
+                        status: normalizeStatus(meeting.status)
+                    };
+                });
+
+                setMeetings(formattedMeetings);
+            } catch (err) {
+                console.error("Failed to load meeting history:", err);
+                setError(
+                    err.response?.data?.message ||
+                    "Unable to load meeting history. Please check your backend connection."
+                );
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchMeetings();
     }, []);
 
+    // Identify past meetings
     const historyMeetings = useMemo(() => {
+        const now = new Date();
+
         return meetings.filter(meeting => {
             const meetingDate = meeting.date
                 ? new Date(`${meeting.date}T${meeting.time || "00:00"}`)
@@ -40,14 +137,18 @@ function MemberHistory() {
 
             const isPast =
                 meeting.status === "Completed" ||
-                (meetingDate &&
+                meeting.status === "Cancelled" ||
+                (
+                    meetingDate &&
                     !Number.isNaN(meetingDate.getTime()) &&
-                    meetingDate < new Date());
+                    meetingDate < now
+                );
 
             return isPast;
         });
     }, [meetings]);
 
+    // Search and status filtering
     const filteredMeetings = useMemo(() => {
         return historyMeetings.filter(meeting => {
             const searchText = search.toLowerCase();
@@ -57,7 +158,8 @@ function MemberHistory() {
                 (meeting.description || "").toLowerCase().includes(searchText);
 
             const matchesStatus =
-                statusFilter === "All" || meeting.status === statusFilter;
+                statusFilter === "All" ||
+                meeting.status === statusFilter;
 
             return matchesSearch && matchesStatus;
         });
@@ -93,7 +195,9 @@ function MemberHistory() {
     };
 
     const getStatusClass = status => {
-        return String(status || "unknown").toLowerCase().replace(/\s+/g, "-");
+        return String(status || "unknown")
+            .toLowerCase()
+            .replace(/\s+/g, "-");
     };
 
     const getMeetingAgenda = meeting => {
@@ -116,7 +220,6 @@ function MemberHistory() {
             <div className="member-history-page">
 
                 {/* Header */}
-
                 <div className="member-history-header">
                     <div>
                         <span className="member-history-eyebrow">
@@ -132,7 +235,6 @@ function MemberHistory() {
                 </div>
 
                 {/* Statistics */}
-
                 <div className="member-history-stats">
 
                     <div className="member-history-stat-card">
@@ -168,7 +270,6 @@ function MemberHistory() {
                 </div>
 
                 {/* Search and Filters */}
-
                 <div className="member-history-toolbar">
 
                     <div className="member-history-search">
@@ -198,7 +299,6 @@ function MemberHistory() {
                 </div>
 
                 {/* Meeting List */}
-
                 <div className="member-history-list-heading">
                     <div>
                         <h2>Previous Meetings</h2>
@@ -206,7 +306,16 @@ function MemberHistory() {
                     </div>
                 </div>
 
-                {filteredMeetings.length === 0 ? (
+                {loading ? (
+                    <div className="member-history-empty">
+                        <p>Loading meeting history...</p>
+                    </div>
+                ) : error ? (
+                    <div className="member-history-empty">
+                        <h3>Unable to load meetings</h3>
+                        <p>{error}</p>
+                    </div>
+                ) : filteredMeetings.length === 0 ? (
 
                     <div className="member-history-empty">
                         <div className="member-history-empty-icon">
@@ -309,7 +418,6 @@ function MemberHistory() {
                 )}
 
                 {/* Meeting Details Modal */}
-
                 {selectedMeeting && (
 
                     <div

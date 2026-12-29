@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 
 import Layout from "../components/Layout";
+import { getAllMeetings } from "../api/meetingApi";
+import { uploadRecording } from "../api/recordingApi";
 import "../css/UploadRecording.css";
 
 function UploadRecording() {
@@ -27,22 +29,33 @@ function UploadRecording() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [dragActive, setDragActive] = useState(false);
-
     const [previewUrl, setPreviewUrl] = useState("");
+    const [uploading, setUploading] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState(0);
 
     const MAX_FILE_SIZE = 500 * 1024 * 1024;
 
+    // Load meetings from backend
     useEffect(() => {
-        try {
-            const savedMeetings = JSON.parse(
-                localStorage.getItem("meetmind-meetings") || "[]"
-            );
-            setMeetings(savedMeetings);
-        } catch {
-            setMeetings([]);
-        }
+        const loadMeetings = async () => {
+            try {
+                const response = await getAllMeetings();
+
+                const meetingList = Array.isArray(response)
+                    ? response
+                    : response?.data || [];
+
+                setMeetings(meetingList);
+            } catch (err) {
+                console.error("Error loading meetings:", err);
+                setError("Unable to load meetings from the backend.");
+            }
+        };
+
+        loadMeetings();
     }, []);
 
+    // Create and clean up recording preview
     useEffect(() => {
         if (!file) {
             setPreviewUrl("");
@@ -76,6 +89,8 @@ function UploadRecording() {
     };
 
     const handleFile = (selectedFile) => {
+        if (uploading) return;
+
         setError("");
         setSuccess("");
 
@@ -119,7 +134,6 @@ function UploadRecording() {
         if (!selectedFile) return "";
 
         if (selectedFile.type.startsWith("audio/")) return "Audio";
-
         if (selectedFile.type.startsWith("video/")) return "Video";
 
         const extension = selectedFile.name
@@ -132,52 +146,53 @@ function UploadRecording() {
             : "Video";
     };
 
-    const handleSubmit = (e) => {
+    // Upload recording to Spring Boot
+    const handleSubmit = async (e) => {
         e.preventDefault();
+
         setError("");
         setSuccess("");
+        setUploadProgress(0);
 
         if (!file) {
             setError("Please select an audio or video recording.");
             return;
         }
 
-        const selectedMeeting = meetings.find(
-            (meeting) => String(meeting.id) === String(meetingId)
-        );
-
-        const recording = {
-            id: Date.now(),
-            fileName: file.name,
-            fileSize: file.size,
-            fileType: getFileType(file),
-            mimeType: file.type || "Unknown",
-            meetingId: meetingId || null,
-            meetingTitle: selectedMeeting?.title || "General Recording",
-            description: description.trim(),
-            status: "Pending Processing",
-            uploadedAt: new Date().toISOString()
-        };
-
         try {
-            const savedRecordings = JSON.parse(
-                localStorage.getItem("meetmind-recordings") || "[]"
-            );
+            setUploading(true);
 
-            localStorage.setItem(
-                "meetmind-recordings",
-                JSON.stringify([recording, ...savedRecordings])
+            const response = await uploadRecording(
+                file,
+                meetingId,
+                description.trim(),
+                (progress) => setUploadProgress(progress)
             );
 
             setSuccess(
-                "Recording details saved successfully. Actual file upload and AI processing will be connected with the backend."
+                response?.message ||
+                "Recording uploaded successfully!"
             );
 
             setFile(null);
             setMeetingId("");
             setDescription("");
-        } catch {
-            setError("Unable to save recording details. Please try again.");
+            setUploadProgress(100);
+        } catch (err) {
+            console.error("Recording upload error:", err);
+
+            const backendMessage =
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                err.response?.data;
+
+            setError(
+                typeof backendMessage === "string"
+                    ? backendMessage
+                    : "Recording upload failed. Please check the backend and try again."
+            );
+        } finally {
+            setUploading(false);
         }
     };
 
@@ -190,7 +205,9 @@ function UploadRecording() {
                     <div>
                         <button
                             className="upload-back-btn"
+                            type="button"
                             onClick={() => navigate("/organizer")}
+                            disabled={uploading}
                         >
                             <ArrowLeft size={17} />
                             Back to Dashboard
@@ -211,7 +228,6 @@ function UploadRecording() {
                         className="upload-recording-form"
                         onSubmit={handleSubmit}
                     >
-
                         <div className="upload-section-card">
                             <div className="upload-section-heading">
                                 <div className="upload-heading-icon">
@@ -234,7 +250,7 @@ function UploadRecording() {
                                     }`}
                                     onDragOver={(e) => {
                                         e.preventDefault();
-                                        setDragActive(true);
+                                        if (!uploading) setDragActive(true);
                                     }}
                                     onDragLeave={() => setDragActive(false)}
                                     onDrop={handleDrop}
@@ -243,6 +259,7 @@ function UploadRecording() {
                                         type="file"
                                         accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.mp4,.mov,.webm,.avi,.mkv"
                                         onChange={handleFileChange}
+                                        disabled={uploading}
                                     />
 
                                     <div className="dropzone-icon">
@@ -290,6 +307,7 @@ function UploadRecording() {
                                         className="remove-selected-file"
                                         onClick={() => setFile(null)}
                                         title="Remove file"
+                                        disabled={uploading}
                                     >
                                         <Trash2 size={19} />
                                     </button>
@@ -313,7 +331,7 @@ function UploadRecording() {
                                         <h2>Recording Preview</h2>
                                         <p>
                                             Check your selected recording
-                                            before saving.
+                                            before uploading.
                                         </p>
                                     </div>
                                 </div>
@@ -366,6 +384,7 @@ function UploadRecording() {
                                     onChange={(e) =>
                                         setMeetingId(e.target.value)
                                     }
+                                    disabled={uploading}
                                 >
                                     <option value="">
                                         General Recording / No Meeting
@@ -392,9 +411,25 @@ function UploadRecording() {
                                     onChange={(e) =>
                                         setDescription(e.target.value)
                                     }
+                                    disabled={uploading}
                                 />
                             </div>
                         </div>
+
+                        {/* UPLOAD PROGRESS */}
+                        {uploading && (
+                            <div className="upload-section-card">
+                                <p>
+                                    Uploading recording: {uploadProgress}%
+                                </p>
+
+                                <progress
+                                    value={uploadProgress}
+                                    max="100"
+                                    style={{ width: "100%" }}
+                                />
+                            </div>
+                        )}
 
                         {/* MESSAGES */}
                         {error && (
@@ -417,6 +452,7 @@ function UploadRecording() {
                                 type="button"
                                 className="upload-cancel-btn"
                                 onClick={() => navigate("/organizer")}
+                                disabled={uploading}
                             >
                                 Cancel
                             </button>
@@ -424,17 +460,18 @@ function UploadRecording() {
                             <button
                                 type="submit"
                                 className="upload-submit-btn"
+                                disabled={uploading}
                             >
                                 <UploadCloud size={18} />
-                                Save Recording Details
+                                {uploading
+                                    ? `Uploading ${uploadProgress}%`
+                                    : "Upload Recording"}
                             </button>
                         </div>
-
                     </form>
 
                     {/* INFORMATION PANEL */}
                     <aside className="upload-info-panel">
-
                         <div className="upload-info-card">
                             <div className="upload-info-icon">
                                 <CheckCircle size={23} />
@@ -444,7 +481,7 @@ function UploadRecording() {
 
                             <p>
                                 Upload common audio and video recording
-                                formats for future meeting analysis.
+                                formats for meeting analysis.
                             </p>
 
                             <div className="supported-format">
@@ -467,15 +504,15 @@ function UploadRecording() {
                         <div className="upload-process-card">
                             <h3>AI Processing Workflow</h3>
                             <p>
-                                Your recording will follow these steps
-                                once backend processing is connected.
+                                After uploading, your recording can be
+                                processed through these steps.
                             </p>
 
                             <div className="process-step">
                                 <span>1</span>
                                 <div>
                                     <strong>Upload Recording</strong>
-                                    <small>Select your meeting file.</small>
+                                    <small>Select and upload your meeting file.</small>
                                 </div>
                             </div>
 
@@ -503,9 +540,7 @@ function UploadRecording() {
                                 </div>
                             </div>
                         </div>
-
                     </aside>
-
                 </div>
             </div>
         </Layout>

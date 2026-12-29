@@ -1,0 +1,234 @@
+
+/* =================================
+   LEGAL PAGES
+================================= */
+
+.legal-page {
+    min-height: 100vh;
+    background: var(--bg, #f7f7fc);
+    color: var(--text, #202638);
+}
+
+/* Navbar */
+
+.legal-navbar {
+    height: 75px;
+    padding: 0 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface, #ffffff);
+    border-bottom: 1px solid var(--border, #e5e5ed);
+}
+
+.legal-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    font-size: 23px;
+    font-weight: 800;
+    color: var(--text, #202638);
+}
+
+.legal-logo span span {
+    color: #7655e9;
+}
+
+.legal-back-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text, #202638);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    transition: 0.3s;
+}
+
+.legal-back-btn:hover {
+    color: #7655e9;
+}
+
+/* Main Container */
+
+.legal-container {
+    max-width: 1000px;
+    margin: 45px auto;
+    padding: 45px 55px;
+    background: var(--surface, #ffffff);
+    border: 1px solid var(--border, #e5e5ed);
+    border-radius: 18px;
+    box-shadow: var(--shadow, 0 8px 30px rgba(0,0,0,0.04));
+}
+
+/* Header */
+
+.legal-header {
+    text-align: center;
+    padding-bottom: 35px;
+    border-bottom: 1px solid var(--border, #e5e5ed);
+}
+
+.legal-icon {
+    width: 65px;
+    height: 65px;
+    margin: 0 auto 18px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #7655e9;
+    background: #f0edff;
+}
+
+.legal-badge {
+    display: inline-block;
+    padding: 7px 15px;
+    background: #f0edff;
+    color: #7655e9;
+    border-radius: 30px;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 15px;
+}
+
+.legal-header h1 {
+    font-size: 36px;
+    margin: 5px 0 12px;
+    font-weight: 800;
+}
+
+.legal-header p {
+    color: var(--text-secondary, #858995);
+    font-size: 15px;
+    line-height: 1.7;
+}
+
+.legal-updated {
+    display: inline-block;
+    margin-top: 12px;
+    color: var(--text-secondary, #858995);
+    font-size: 12px;
+}
+
+/* Content */
+
+.legal-content {
+    padding-top: 15px;
+}
+
+.legal-content section {
+    padding: 22px 0;
+    border-bottom: 1px solid var(--border, #e5e5ed);
+}
+
+.legal-content h2 {
+    font-size: 19px;
+    font-weight: 700;
+    margin-bottom: 13px;
+    color: var(--text, #202638);
+}
+
+.legal-content p {
+    font-size: 14px;
+    line-height: 1.9;
+    color: var(--text-secondary, #777d8b);
+    margin-bottom: 12px;
+}
+
+.legal-content ul {
+    padding-left: 23px;
+    margin-top: 12px;
+}
+
+.legal-content li {
+    font-size: 14px;
+    line-height: 2;
+    color: var(--text-secondary, #777d8b);
+}
+
+.legal-content a {
+    color: #7655e9;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+/* Bottom Note */
+
+.legal-footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px;
+    margin-top: 30px;
+    background: #f0edff;
+    color: #7655e9;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.legal-next-link {
+    display: inline-block;
+    margin-top: 25px;
+    color: #7655e9;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.legal-next-link:hover {
+    text-decoration: underline;
+}
+
+/* Bottom */
+
+.legal-bottom {
+    padding: 20px;
+    text-align: center;
+    color: var(--text-secondary, #858995);
+    font-size: 13px;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+
+    .legal-container {
+        margin: 25px 15px;
+        padding: 30px 22px;
+    }
+
+    .legal-header h1 {
+        font-size: 28px;
+    }
+
+    .legal-navbar {
+        padding: 0 5%;
+    }
+}
+
+@media (max-width: 480px) {
+
+    .legal-logo {
+        font-size: 19px;
+    }
+
+    .legal-back-btn {
+        font-size: 12px;
+    }
+
+    .legal-container {
+        padding: 25px 17px;
+    }
+
+    .legal-content h2 {
+        font-size: 17px;
+    }
+
+    .legal-content p,
+    .legal-content li {
+        font-size: 13px;
+    }
+}

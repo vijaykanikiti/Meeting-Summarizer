@@ -16,37 +16,118 @@ import {
 } from "lucide-react";
 
 import Layout from "../components/Layout";
+import { getAllRecordings, deleteRecording } from "../api/recordingApi";
+import { getAllMeetings } from "../api/meetingApi";
 import "../css/RecordingHistory.css";
 
 function RecordingHistory() {
     const navigate = useNavigate();
 
     const [recordings, setRecordings] = useState([]);
+    const [meetings, setMeetings] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [typeFilter, setTypeFilter] = useState("All");
     const [statusFilter, setStatusFilter] = useState("All");
     const [selectedRecording, setSelectedRecording] = useState(null);
     const [deleteId, setDeleteId] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [deleting, setDeleting] = useState(false);
+    const [error, setError] = useState("");
 
-    useEffect(() => {
-        const savedRecordings = JSON.parse(
-            localStorage.getItem("meetmind-recordings") || "[]"
-        );
-        setRecordings(savedRecordings);
-    }, []);
+    // Load recordings and meetings from backend
+    const loadData = async () => {
+        try {
+            setLoading(true);
+            setError("");
 
-    const saveRecordings = (updatedRecordings) => {
-        setRecordings(updatedRecordings);
-        localStorage.setItem(
-            "meetmind-recordings",
-            JSON.stringify(updatedRecordings)
-        );
+            const [recordingsResponse, meetingsResponse] =
+                await Promise.all([
+                    getAllRecordings(),
+                    getAllMeetings()
+                ]);
+
+            const recordingList = Array.isArray(recordingsResponse)
+                ? recordingsResponse
+                : recordingsResponse?.data || [];
+
+            const meetingList = Array.isArray(meetingsResponse)
+                ? meetingsResponse
+                : meetingsResponse?.data || [];
+
+            setMeetings(meetingList);
+
+            // Attach meeting title because recording API may only return meetingId
+            const updatedRecordings = recordingList.map((recording) => {
+                const linkedMeeting = meetingList.find(
+                    (meeting) =>
+                        String(meeting.id) === String(recording.meetingId)
+                );
+
+                return {
+                    ...recording,
+                    fileName:
+                        recording.fileName || recording.originalFileName || "Unknown file",
+                    fileType: normalizeFileType(
+                        recording.fileType,
+                        recording.fileName
+                    ),
+                    fileSize: Number(recording.fileSize) || 0,
+                    meetingTitle:
+                        linkedMeeting?.title ||
+                        recording.meetingTitle ||
+                        "Not linked",
+                    status: normalizeStatus(recording.status)
+                };
+            });
+
+            setRecordings(updatedRecordings);
+        } catch (err) {
+            console.error("Error loading recording history:", err);
+            setError(
+                err.response?.data?.message ||
+                "Unable to load recording history. Please check your backend."
+            );
+        } finally {
+            setLoading(false);
+        }
     };
 
+    useEffect(() => {
+        loadData();
+    }, []);
+
+    // Normalize backend file type
+    function normalizeFileType(type, fileName = "") {
+        const value = String(type || "").toLowerCase();
+
+        if (value.includes("audio")) return "Audio";
+        if (value.includes("video")) return "Video";
+
+        const extension = String(fileName).split(".").pop().toLowerCase();
+
+        return ["mp3", "wav", "m4a", "aac", "ogg"].includes(extension)
+            ? "Audio"
+            : "Video";
+    }
+
+    // Normalize backend status for the existing filters
+    function normalizeStatus(status) {
+        const value = String(status || "").toLowerCase();
+
+        if (value.includes("complete")) return "Completed";
+        if (value.includes("process") && !value.includes("pending")) {
+            return "Processing";
+        }
+
+        return "Pending Processing";
+    }
+
     const filteredRecordings = recordings.filter((recording) => {
+        const search = searchTerm.toLowerCase();
+
         const matchesSearch =
-            recording.fileName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            recording.meetingTitle?.toLowerCase().includes(searchTerm.toLowerCase());
+            recording.fileName?.toLowerCase().includes(search) ||
+            recording.meetingTitle?.toLowerCase().includes(search);
 
         const matchesType =
             typeFilter === "All" || recording.fileType === typeFilter;
@@ -58,38 +139,70 @@ function RecordingHistory() {
     });
 
     const totalSize = recordings.reduce(
-        (total, item) => total + (item.fileSize || 0),
+        (total, item) => total + (Number(item.fileSize) || 0),
         0
     );
 
     const formatSize = (bytes) => {
         if (!bytes) return "0 MB";
+
         return (bytes / (1024 * 1024)).toFixed(2) + " MB";
     };
 
     const formatDate = (date) => {
         if (!date) return "Not available";
-        return new Date(date).toLocaleString();
+
+        const parsedDate = new Date(date);
+
+        if (Number.isNaN(parsedDate.getTime())) {
+            return "Not available";
+        }
+
+        return parsedDate.toLocaleString("en-IN");
     };
 
-    const handleDelete = () => {
-        const updated = recordings.filter(
-            (recording) => recording.id !== deleteId
-        );
+    // Delete recording from backend
+    const handleDelete = async () => {
+        if (deleteId === null) return;
 
-        saveRecordings(updated);
-        setDeleteId(null);
-        setSelectedRecording(null);
+        try {
+            setDeleting(true);
+            setError("");
+
+            await deleteRecording(deleteId);
+
+            setRecordings((previous) =>
+                previous.filter(
+                    (recording) => String(recording.id) !== String(deleteId)
+                )
+            );
+
+            setDeleteId(null);
+            setSelectedRecording(null);
+        } catch (err) {
+            console.error("Error deleting recording:", err);
+
+            setError(
+                err.response?.data?.message ||
+                "Unable to delete recording. Please try again."
+            );
+            setDeleteId(null);
+        } finally {
+            setDeleting(false);
+        }
     };
 
     return (
         <Layout userRole="organizer">
             <div className="recording-history-page">
 
+                {/* HEADER */}
                 <div className="recording-history-header">
                     <div>
                         <h1>Recording History</h1>
-                        <p>View and manage your uploaded meeting recordings.</p>
+                        <p>
+                            View and manage your uploaded meeting recordings.
+                        </p>
                     </div>
 
                     <button
@@ -101,6 +214,15 @@ function RecordingHistory() {
                     </button>
                 </div>
 
+                {/* ERROR MESSAGE */}
+                {error && (
+                    <div className="upload-error-message">
+                        <X size={18} />
+                        {error}
+                    </div>
+                )}
+
+                {/* STATISTICS */}
                 <div className="recording-stats">
                     <div className="recording-stat-card">
                         <div className="recording-stat-icon purple">
@@ -118,9 +240,11 @@ function RecordingHistory() {
                         </div>
                         <div>
                             <span>Audio / Video</span>
-                            <h2>{recordings.filter(r =>
-                                ["Audio", "Video"].includes(r.fileType)
-                            ).length}</h2>
+                            <h2>
+                                {recordings.filter((recording) =>
+                                    ["Audio", "Video"].includes(recording.fileType)
+                                ).length}
+                            </h2>
                         </div>
                     </div>
 
@@ -130,9 +254,12 @@ function RecordingHistory() {
                         </div>
                         <div>
                             <span>Pending Processing</span>
-                            <h2>{recordings.filter(r =>
-                                r.status === "Pending Processing"
-                            ).length}</h2>
+                            <h2>
+                                {recordings.filter(
+                                    (recording) =>
+                                        recording.status === "Pending Processing"
+                                ).length}
+                            </h2>
                         </div>
                     </div>
 
@@ -147,6 +274,7 @@ function RecordingHistory() {
                     </div>
                 </div>
 
+                {/* SEARCH AND FILTERS */}
                 <div className="recording-filter-card">
                     <div className="recording-search">
                         <Search size={19} />
@@ -176,13 +304,16 @@ function RecordingHistory() {
                             onChange={(e) => setStatusFilter(e.target.value)}
                         >
                             <option value="All">All Status</option>
-                            <option value="Pending Processing">Pending Processing</option>
+                            <option value="Pending Processing">
+                                Pending Processing
+                            </option>
                             <option value="Processing">Processing</option>
                             <option value="Completed">Completed</option>
                         </select>
                     </div>
                 </div>
 
+                {/* RECORDINGS TABLE */}
                 <div className="recording-table-card">
                     <div className="recording-table-heading">
                         <div>
@@ -191,7 +322,11 @@ function RecordingHistory() {
                         </div>
                     </div>
 
-                    {filteredRecordings.length > 0 ? (
+                    {loading ? (
+                        <div className="recording-empty-state">
+                            <h3>Loading recordings...</h3>
+                        </div>
+                    ) : filteredRecordings.length > 0 ? (
                         <div className="recording-table-wrapper">
                             <table className="recording-table">
                                 <thead>
@@ -210,20 +345,34 @@ function RecordingHistory() {
                                         <tr key={recording.id}>
                                             <td>
                                                 <div className="recording-file-cell">
-                                                    <div className={`recording-file-icon ${recording.fileType === "Video" ? "video" : "audio"}`}>
-                                                        {recording.fileType === "Video"
-                                                            ? <FileVideo size={21} />
-                                                            : <FileAudio size={21} />
-                                                        }
+                                                    <div
+                                                        className={`recording-file-icon ${
+                                                            recording.fileType === "Video"
+                                                                ? "video"
+                                                                : "audio"
+                                                        }`}
+                                                    >
+                                                        {recording.fileType === "Video" ? (
+                                                            <FileVideo size={21} />
+                                                        ) : (
+                                                            <FileAudio size={21} />
+                                                        )}
                                                     </div>
+
                                                     <div>
-                                                        <strong>{recording.fileName}</strong>
-                                                        <span>{recording.fileType || "File"}</span>
+                                                        <strong>
+                                                            {recording.fileName}
+                                                        </strong>
+                                                        <span>
+                                                            {recording.fileType || "File"}
+                                                        </span>
                                                     </div>
                                                 </div>
                                             </td>
 
-                                            <td>{recording.meetingTitle || "Not linked"}</td>
+                                            <td>
+                                                {recording.meetingTitle || "Not linked"}
+                                            </td>
 
                                             <td>{formatSize(recording.fileSize)}</td>
 
@@ -235,8 +384,16 @@ function RecordingHistory() {
                                             </td>
 
                                             <td>
-                                                <span className={`recording-status ${recording.status === "Completed" ? "completed" : recording.status === "Processing" ? "processing" : "pending"}`}>
-                                                    {recording.status || "Pending Processing"}
+                                                <span
+                                                    className={`recording-status ${
+                                                        recording.status === "Completed"
+                                                            ? "completed"
+                                                            : recording.status === "Processing"
+                                                            ? "processing"
+                                                            : "pending"
+                                                    }`}
+                                                >
+                                                    {recording.status}
                                                 </span>
                                             </td>
 
@@ -245,7 +402,9 @@ function RecordingHistory() {
                                                     <button
                                                         className="history-view-btn"
                                                         title="View details"
-                                                        onClick={() => setSelectedRecording(recording)}
+                                                        onClick={() =>
+                                                            setSelectedRecording(recording)
+                                                        }
                                                     >
                                                         <Eye size={17} />
                                                     </button>
@@ -253,7 +412,9 @@ function RecordingHistory() {
                                                     <button
                                                         className="history-delete-btn"
                                                         title="Delete recording"
-                                                        onClick={() => setDeleteId(recording.id)}
+                                                        onClick={() =>
+                                                            setDeleteId(recording.id)
+                                                        }
                                                     >
                                                         <Trash2 size={17} />
                                                     </button>
@@ -269,7 +430,9 @@ function RecordingHistory() {
                             <div className="empty-recording-icon">
                                 <FileAudio size={35} />
                             </div>
+
                             <h3>No recordings found</h3>
+
                             <p>
                                 {recordings.length === 0
                                     ? "Upload your first meeting recording to see it here."
@@ -289,14 +452,22 @@ function RecordingHistory() {
                     )}
                 </div>
 
+                {/* RECORDING DETAILS MODAL */}
                 {selectedRecording && (
-                    <div className="history-modal-overlay"
-                        onClick={() => setSelectedRecording(null)}>
-                        <div className="history-modal"
-                            onClick={(e) => e.stopPropagation()}>
+                    <div
+                        className="history-modal-overlay"
+                        onClick={() => setSelectedRecording(null)}
+                    >
+                        <div
+                            className="history-modal"
+                            onClick={(e) => e.stopPropagation()}
+                        >
                             <div className="history-modal-header">
                                 <h3>Recording Details</h3>
-                                <button onClick={() => setSelectedRecording(null)}>
+
+                                <button
+                                    onClick={() => setSelectedRecording(null)}
+                                >
                                     <X size={20} />
                                 </button>
                             </div>
@@ -304,24 +475,39 @@ function RecordingHistory() {
                             <div className="history-modal-content">
                                 <div className="history-detail-row">
                                     <span>File Name</span>
-                                    <strong>{selectedRecording.fileName}</strong>
+                                    <strong>
+                                        {selectedRecording.fileName}
+                                    </strong>
                                 </div>
+
                                 <div className="history-detail-row">
                                     <span>File Type</span>
-                                    <strong>{selectedRecording.fileType}</strong>
+                                    <strong>
+                                        {selectedRecording.fileType}
+                                    </strong>
                                 </div>
+
                                 <div className="history-detail-row">
                                     <span>File Size</span>
-                                    <strong>{formatSize(selectedRecording.fileSize)}</strong>
+                                    <strong>
+                                        {formatSize(selectedRecording.fileSize)}
+                                    </strong>
                                 </div>
+
                                 <div className="history-detail-row">
                                     <span>Meeting</span>
-                                    <strong>{selectedRecording.meetingTitle || "Not linked"}</strong>
+                                    <strong>
+                                        {selectedRecording.meetingTitle || "Not linked"}
+                                    </strong>
                                 </div>
+
                                 <div className="history-detail-row">
                                     <span>Uploaded</span>
-                                    <strong>{formatDate(selectedRecording.uploadedAt)}</strong>
+                                    <strong>
+                                        {formatDate(selectedRecording.uploadedAt)}
+                                    </strong>
                                 </div>
+
                                 <div className="history-detail-row">
                                     <span>Status</span>
                                     <strong>{selectedRecording.status}</strong>
@@ -329,7 +515,10 @@ function RecordingHistory() {
 
                                 <div className="history-description">
                                     <span>Description</span>
-                                    <p>{selectedRecording.description || "No description provided."}</p>
+                                    <p>
+                                        {selectedRecording.description ||
+                                            "No description provided."}
+                                    </p>
                                 </div>
                             </div>
 
@@ -340,44 +529,58 @@ function RecordingHistory() {
                                 >
                                     Close
                                 </button>
+
                                 <button
                                     className="history-delete-confirm-btn"
-                                    onClick={() => setDeleteId(selectedRecording.id)}
+                                    onClick={() =>
+                                        setDeleteId(selectedRecording.id)
+                                    }
                                 >
-                                    <Trash2 size={16} /> Delete
+                                    <Trash2 size={16} />
+                                    Delete
                                 </button>
                             </div>
                         </div>
                     </div>
                 )}
 
+                {/* DELETE CONFIRMATION */}
                 {deleteId !== null && (
                     <div className="history-modal-overlay">
                         <div className="history-confirm-modal">
                             <div className="confirm-delete-icon">
                                 <Trash2 size={25} />
                             </div>
+
                             <h3>Delete Recording?</h3>
-                            <p>Are you sure you want to remove this recording from your history?</p>
+
+                            <p>
+                                Are you sure you want to remove this recording
+                                from your history?
+                            </p>
 
                             <div className="history-modal-footer">
                                 <button
                                     className="history-close-btn"
                                     onClick={() => setDeleteId(null)}
+                                    disabled={deleting}
                                 >
                                     Cancel
                                 </button>
+
                                 <button
                                     className="history-delete-confirm-btn"
                                     onClick={handleDelete}
+                                    disabled={deleting}
                                 >
-                                    Delete Recording
+                                    {deleting
+                                        ? "Deleting..."
+                                        : "Delete Recording"}
                                 </button>
                             </div>
                         </div>
                     </div>
                 )}
-
             </div>
         </Layout>
     );

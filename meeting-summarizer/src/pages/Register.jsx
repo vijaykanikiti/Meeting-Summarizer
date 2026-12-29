@@ -16,6 +16,7 @@ import {
 
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
+import { registerUser } from "../api/userApi";
 import "../css/Register.css";
 
 function Register() {
@@ -34,20 +35,22 @@ function Register() {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
 
-        setFormData({
-            ...formData,
+        setFormData(prev => ({
+            ...prev,
             [name]: value
-        });
+        }));
 
         setError("");
     };
 
-    const handleRegister = (e) => {
+    const handleRegister = async (e) => {
         e.preventDefault();
+        setError("");
 
         if (
             !formData.name.trim() ||
@@ -74,18 +77,60 @@ function Register() {
             return;
         }
 
-        // Temporary frontend demonstration.
-        // Actual account creation will be handled by Spring Boot.
-        login(
-            {
+        if (!["member", "organizer"].includes(formData.role)) {
+            setError("Please select a valid role.");
+            return;
+        }
+
+        try {
+            setLoading(true);
+
+            // Create account using Spring Boot
+            const response = await registerUser({
                 name: formData.name.trim(),
                 email: formData.email.trim(),
-                role: formData.role
-            },
-            true
-        );
+                password: formData.password,
+                role: formData.role.toUpperCase()
+            });
 
-        navigate(`/${formData.role}`);
+            // Support common backend response formats
+            const registeredUser =
+                response?.user ||
+                response?.data?.user ||
+                response?.data ||
+                response;
+
+            // Automatically log in using the backend login API
+            const loggedInUser = await login(
+                formData.email,
+                formData.password,
+                true
+            );
+
+            const role = String(
+                loggedInUser.role || registeredUser.role || formData.role
+            ).toLowerCase();
+
+            if (role === "admin") {
+                navigate("/admin");
+            } else if (role === "organizer") {
+                navigate("/organizer");
+            } else {
+                navigate("/member");
+            }
+
+        } catch (err) {
+            console.error("Registration failed:", err);
+
+            setError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                err.message ||
+                "Registration failed. Please try again."
+            );
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -191,6 +236,8 @@ function Register() {
                                     placeholder="Enter your full name"
                                     value={formData.name}
                                     onChange={handleChange}
+                                    autoComplete="name"
+                                    required
                                 />
                             </div>
                         </div>
@@ -207,6 +254,8 @@ function Register() {
                                     placeholder="Enter your email"
                                     value={formData.email}
                                     onChange={handleChange}
+                                    autoComplete="email"
+                                    required
                                 />
                             </div>
                         </div>
@@ -223,14 +272,14 @@ function Register() {
                                     placeholder="Create a password"
                                     value={formData.password}
                                     onChange={handleChange}
+                                    autoComplete="new-password"
+                                    required
                                 />
 
                                 <button
                                     type="button"
                                     className="register-password-toggle"
-                                    onClick={() =>
-                                        setShowPassword(!showPassword)
-                                    }
+                                    onClick={() => setShowPassword(!showPassword)}
                                 >
                                     {showPassword
                                         ? <EyeOff size={19} />
@@ -256,15 +305,15 @@ function Register() {
                                     placeholder="Confirm your password"
                                     value={formData.confirmPassword}
                                     onChange={handleChange}
+                                    autoComplete="new-password"
+                                    required
                                 />
 
                                 <button
                                     type="button"
                                     className="register-password-toggle"
                                     onClick={() =>
-                                        setShowConfirmPassword(
-                                            !showConfirmPassword
-                                        )
+                                        setShowConfirmPassword(!showConfirmPassword)
                                     }
                                 >
                                     {showConfirmPassword
@@ -302,9 +351,11 @@ function Register() {
                         <button
                             type="submit"
                             className="register-submit-btn"
+                            disabled={loading}
                         >
-                            Create Account
-                            <ArrowRight size={19} />
+                            {loading ? "Creating Account..." : "Create Account"}
+
+                            {!loading && <ArrowRight size={19} />}
                         </button>
 
                     </form>

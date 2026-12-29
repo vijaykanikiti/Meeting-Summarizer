@@ -14,57 +14,160 @@ import {
     Eye,
     RefreshCw
 } from "lucide-react";
+
 import Layout from "../components/Layout";
+import { getAllMeetings } from "../api/meetingApi";
+import {
+    getAllActionItems,
+    updateActionItem
+} from "../api/actionItemApi";
+
 import "../css/MemberTasks.css";
 
 function MemberTasks() {
     const [tasks, setTasks] = useState([]);
     const [meetings, setMeetings] = useState([]);
+
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [priorityFilter, setPriorityFilter] = useState("All");
     const [selectedTask, setSelectedTask] = useState(null);
 
-    useEffect(() => {
-        const savedTasks = JSON.parse(
-            localStorage.getItem("meetmind-action-items") || "[]"
-        );
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [updatingTaskId, setUpdatingTaskId] = useState(null);
 
-        const savedMeetings = JSON.parse(
-            localStorage.getItem("meetmind-meetings") || "[]"
-        );
+    // Get logged-in user information.
+    const getCurrentUser = () => {
+        try {
+            const savedUser =
+                localStorage.getItem("user") ||
+                localStorage.getItem("meeting-user") ||
+                sessionStorage.getItem("meeting-user");
 
-        setTasks(savedTasks);
-        setMeetings(savedMeetings);
-    }, []);
-
-    const saveTasks = updatedTasks => {
-        setTasks(updatedTasks);
-        localStorage.setItem(
-            "meetmind-action-items",
-            JSON.stringify(updatedTasks)
-        );
+            return savedUser ? JSON.parse(savedUser) : {};
+        } catch (err) {
+            console.error("Unable to read logged-in user:", err);
+            return {};
+        }
     };
 
-    // Demo: identify the logged-in member by name.
-    // Replace this with backend user IDs and assigned-user authorization later.
-    const currentUser = JSON.parse(
-        localStorage.getItem("meeting-user") ||
-        sessionStorage.getItem("meeting-user") ||
-        "{}"
-    );
+    const currentUser = getCurrentUser();
 
-    const currentUserName = currentUser.name || currentUser.fullName || "";
+    const currentUserId =
+        currentUser.id || currentUser.userId || currentUser.user?.id;
 
+    const currentUserName =
+        currentUser.name || currentUser.fullName || "";
+
+    // Handle different backend response formats.
+    const getArray = (response) => {
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response?.data)) return response.data;
+        if (Array.isArray(response?.content)) return response.content;
+        if (Array.isArray(response?.data?.content)) {
+            return response.data.content;
+        }
+        return [];
+    };
+
+    // Convert backend status to display status.
+    const normalizeStatus = (status) => {
+        const value = String(status || "PENDING")
+            .toUpperCase()
+            .replace(/[\s-]+/g, "_");
+
+        const statusMap = {
+            PENDING: "Pending",
+            IN_PROGRESS: "In Progress",
+            COMPLETED: "Completed"
+        };
+
+        return statusMap[value] || "Pending";
+    };
+
+    // Convert backend priority to display priority.
+    const normalizePriority = (priority) => {
+        const value = String(priority || "MEDIUM").toUpperCase();
+
+        if (value === "HIGH") return "High";
+        if (value === "LOW") return "Low";
+
+        return "Medium";
+    };
+
+    // Convert backend action item into frontend format.
+    const normalizeTask = (task) => ({
+        ...task,
+        id: task.id,
+        title: task.title || "Untitled Task",
+        description: task.description || "",
+        assignedToUserId: task.assignedToUserId,
+        assignee:
+            task.assignee ||
+            task.assignedToName ||
+            currentUserName ||
+            "Not specified",
+        meetingId: task.meetingId,
+        deadline: task.dueDate || task.deadline || "",
+        priority: normalizePriority(task.priority),
+        status: normalizeStatus(task.status)
+    });
+
+    // Load tasks and meetings from backend.
+    const fetchData = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const [taskResponse, meetingResponse] = await Promise.all([
+                getAllActionItems(),
+                getAllMeetings()
+            ]);
+
+            const taskList = getArray(taskResponse);
+            const meetingList = getArray(meetingResponse);
+
+            setTasks(taskList.map(normalizeTask));
+            setMeetings(meetingList);
+
+        } catch (err) {
+            console.error("Error loading member tasks:", err);
+
+            setError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                "Unable to load tasks. Please check your backend connection."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchData();
+    }, []);
+
+    // Display only tasks assigned to the logged-in member.
     const memberTasks = useMemo(() => {
-        if (!currentUserName) return [];
+        if (currentUserId !== undefined && currentUserId !== null) {
+            return tasks.filter(task =>
+                String(task.assignedToUserId) === String(currentUserId)
+            );
+        }
 
-        return tasks.filter(task =>
-            String(task.assignee || "").trim().toLowerCase() ===
-            currentUserName.trim().toLowerCase()
-        );
-    }, [tasks, currentUserName]);
+        // Fallback for older login data containing only a name.
+        if (currentUserName) {
+            return tasks.filter(task =>
+                String(task.assignee || "").trim().toLowerCase() ===
+                currentUserName.trim().toLowerCase()
+            );
+        }
 
+        return [];
+    }, [tasks, currentUserId, currentUserName]);
+
+    // Search and filters.
     const filteredTasks = useMemo(() => {
         return memberTasks.filter(task => {
             const searchText = search.toLowerCase();
@@ -72,17 +175,18 @@ function MemberTasks() {
             const matchesSearch =
                 (task.title || "").toLowerCase().includes(searchText) ||
                 (task.description || "").toLowerCase().includes(searchText) ||
-                (task.meeting || "").toLowerCase().includes(searchText);
+                getMeetingTitle(task).toLowerCase().includes(searchText);
 
             const matchesStatus =
                 statusFilter === "All" || task.status === statusFilter;
 
             const matchesPriority =
-                priorityFilter === "All" || task.priority === priorityFilter;
+                priorityFilter === "All" ||
+                task.priority === priorityFilter;
 
             return matchesSearch && matchesStatus && matchesPriority;
         });
-    }, [memberTasks, search, statusFilter, priorityFilter]);
+    }, [memberTasks, search, statusFilter, priorityFilter, meetings]);
 
     const pendingCount = memberTasks.filter(
         task => task.status === "Pending"
@@ -96,13 +200,12 @@ function MemberTasks() {
         task => task.status === "Completed"
     ).length;
 
-    const overdueCount = memberTasks.filter(task => {
-        return (
-            task.deadline &&
-            new Date(task.deadline) < new Date(new Date().toDateString()) &&
-            task.status !== "Completed"
-        );
-    }).length;
+    const isOverdue = task =>
+        task.deadline &&
+        new Date(task.deadline) < new Date(new Date().toDateString()) &&
+        task.status !== "Completed";
+
+    const overdueCount = memberTasks.filter(isOverdue).length;
 
     const getMeetingTitle = task => {
         const meeting = meetings.find(
@@ -116,6 +219,7 @@ function MemberTasks() {
         if (!date) return "No deadline";
 
         const parsed = new Date(date);
+
         if (Number.isNaN(parsed.getTime())) return date;
 
         return parsed.toLocaleDateString("en-IN", {
@@ -125,25 +229,78 @@ function MemberTasks() {
         });
     };
 
-    const isOverdue = task =>
-        task.deadline &&
-        new Date(task.deadline) < new Date(new Date().toDateString()) &&
-        task.status !== "Completed";
+    // Convert display status into backend enum format.
+    const getBackendStatus = (status) => {
+        const statusMap = {
+            Pending: "PENDING",
+            "In Progress": "IN_PROGRESS",
+            Completed: "COMPLETED"
+        };
 
-    const updateTaskStatus = (taskId, newStatus) => {
-        const updatedTasks = tasks.map(task =>
-            String(task.id) === String(taskId)
-                ? { ...task, status: newStatus }
-                : task
+        return statusMap[status] || "PENDING";
+    };
+
+    // Update task status through backend API.
+    const updateTaskStatus = async (taskId, newStatus) => {
+        const task = tasks.find(
+            item => String(item.id) === String(taskId)
         );
 
-        saveTasks(updatedTasks);
+        if (!task) return;
 
-        if (selectedTask && String(selectedTask.id) === String(taskId)) {
-            setSelectedTask({
-                ...selectedTask,
-                status: newStatus
-            });
+        try {
+            setUpdatingTaskId(taskId);
+            setError("");
+
+            const updatedPayload = {
+                title: task.title,
+                description: task.description,
+                assignedToUserId: task.assignedToUserId,
+                meetingId: task.meetingId,
+                dueDate: task.deadline || null,
+                priority: task.priority.toUpperCase(),
+                status: getBackendStatus(newStatus)
+            };
+
+            const response = await updateActionItem(
+                taskId,
+                updatedPayload
+            );
+
+            const updatedTask = response?.data || response;
+
+            setTasks(previousTasks =>
+                previousTasks.map(item =>
+                    String(item.id) === String(taskId)
+                        ? normalizeTask({
+                            ...item,
+                            ...updatedTask,
+                            status: updatedTask?.status || updatedPayload.status
+                        })
+                        : item
+                )
+            );
+
+            if (
+                selectedTask &&
+                String(selectedTask.id) === String(taskId)
+            ) {
+                setSelectedTask(previous => ({
+                    ...previous,
+                    status: newStatus
+                }));
+            }
+
+        } catch (err) {
+            console.error("Error updating task status:", err);
+
+            alert(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                "Unable to update task status. Please try again."
+            );
+        } finally {
+            setUpdatingTaskId(null);
         }
     };
 
@@ -155,13 +312,14 @@ function MemberTasks() {
             <div className="member-tasks-page">
 
                 {/* Header */}
-
                 <div className="member-tasks-header">
                     <div>
                         <span className="member-task-eyebrow">
                             <ListChecks size={15} /> TASK MANAGEMENT
                         </span>
+
                         <h1>My Tasks</h1>
+
                         <p>
                             Track your assigned tasks and keep your meeting commitments on schedule.
                         </p>
@@ -169,7 +327,6 @@ function MemberTasks() {
                 </div>
 
                 {/* Statistics */}
-
                 <div className="member-task-stats">
 
                     <div className="member-task-stat-card">
@@ -215,7 +372,6 @@ function MemberTasks() {
                 </div>
 
                 {/* Progress */}
-
                 <div className="member-task-progress-card">
                     <div className="member-task-progress-header">
                         <div>
@@ -225,7 +381,9 @@ function MemberTasks() {
 
                         <strong>
                             {memberTasks.length
-                                ? Math.round((completedCount / memberTasks.length) * 100)
+                                ? Math.round(
+                                    (completedCount / memberTasks.length) * 100
+                                )
                                 : 0}%
                         </strong>
                     </div>
@@ -250,11 +408,11 @@ function MemberTasks() {
                 </div>
 
                 {/* Filters */}
-
                 <div className="member-task-toolbar">
 
                     <div className="member-task-search">
                         <Search size={19} />
+
                         <input
                             type="text"
                             placeholder="Search your tasks..."
@@ -285,8 +443,7 @@ function MemberTasks() {
 
                 </div>
 
-                {/* Task List */}
-
+                {/* Task List Heading */}
                 <div className="member-task-list-heading">
                     <div>
                         <h2>Assigned Tasks</h2>
@@ -299,13 +456,37 @@ function MemberTasks() {
                     </span>
                 </div>
 
-                {filteredTasks.length === 0 ? (
+                {/* Task List */}
+                {loading ? (
+
+                    <div className="member-task-empty">
+                        <h3>Loading your tasks...</h3>
+                        <p>Please wait while your assigned tasks are loaded.</p>
+                    </div>
+
+                ) : error ? (
+
+                    <div className="member-task-empty">
+                        <h3>Unable to load tasks</h3>
+                        <p>{error}</p>
+
+                        <button
+                            className="member-task-view-btn"
+                            onClick={fetchData}
+                        >
+                            Try Again
+                        </button>
+                    </div>
+
+                ) : filteredTasks.length === 0 ? (
 
                     <div className="member-task-empty">
                         <div className="member-task-empty-icon">
                             <ListChecks size={32} />
                         </div>
+
                         <h3>No tasks found</h3>
+
                         <p>
                             {memberTasks.length === 0
                                 ? "You don't have any tasks assigned to your account yet."
@@ -334,20 +515,25 @@ function MemberTasks() {
                                     </div>
 
                                     <div className="member-task-content">
+
                                         <div className="member-task-title-row">
                                             <h3>{task.title}</h3>
 
-                                            <span className={`member-priority ${getPriorityClass(task.priority)}`}>
+                                            <span
+                                                className={`member-priority ${getPriorityClass(task.priority)}`}
+                                            >
                                                 <Flag size={12} />
-                                                {task.priority || "Medium"}
+                                                {task.priority}
                                             </span>
                                         </div>
 
                                         <p className="member-task-description">
-                                            {task.description || "No description provided."}
+                                            {task.description ||
+                                                "No description provided."}
                                         </p>
 
                                         <div className="member-task-meta">
+
                                             <span>
                                                 <CalendarDays size={14} />
                                                 {formatDate(task.deadline)}
@@ -364,15 +550,16 @@ function MemberTasks() {
                                                     Overdue
                                                 </span>
                                             )}
+
                                         </div>
                                     </div>
-
                                 </div>
 
                                 <div className="member-task-card-actions">
 
                                     <select
-                                        value={task.status || "Pending"}
+                                        value={task.status}
+                                        disabled={updatingTaskId === task.id}
                                         onChange={e =>
                                             updateTaskStatus(task.id, e.target.value)
                                         }
@@ -402,7 +589,6 @@ function MemberTasks() {
                 )}
 
                 {/* Task Details Modal */}
-
                 {selectedTask && (
 
                     <div
@@ -419,6 +605,7 @@ function MemberTasks() {
                                     <span className="member-task-eyebrow">
                                         TASK DETAILS
                                     </span>
+
                                     <h2>{selectedTask.title}</h2>
                                 </div>
 
@@ -434,7 +621,10 @@ function MemberTasks() {
 
                                 <div className="member-task-detail-item">
                                     <span>Description</span>
-                                    <p>{selectedTask.description || "No description available."}</p>
+                                    <p>
+                                        {selectedTask.description ||
+                                            "No description available."}
+                                    </p>
                                 </div>
 
                                 <div className="member-task-detail-grid">
@@ -456,15 +646,17 @@ function MemberTasks() {
 
                                     <div className="member-task-detail-item">
                                         <span>Priority</span>
-                                        <p>{selectedTask.priority || "Medium"}</p>
+                                        <p>{selectedTask.priority}</p>
                                     </div>
 
                                 </div>
 
                                 <div className="member-task-detail-item">
                                     <span>Update Task Status</span>
+
                                     <select
-                                        value={selectedTask.status || "Pending"}
+                                        value={selectedTask.status}
+                                        disabled={updatingTaskId === selectedTask.id}
                                         onChange={e =>
                                             updateTaskStatus(
                                                 selectedTask.id,

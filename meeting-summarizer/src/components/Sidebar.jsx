@@ -112,11 +112,7 @@ const menuItems = {
             path: "/organizer/team",
             icon: Users
         },
-        {
-            name: "Meeting Comparison",
-            path: "/organizer/comparison",
-            icon: GitCompareArrows
-        },
+       
         {
             name: "Analytics",
             path: "/organizer/analytics",
@@ -151,11 +147,7 @@ const menuItems = {
             path: "/member/history",
             icon: History
         },
-        {
-            name: "Discussions",
-            path: "/member/discussions",
-            icon: MessageSquare
-        }
+        
     ]
 };
 

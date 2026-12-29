@@ -1,0 +1,369 @@
+
+.settings-page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px;
+  color: var(--text);
+}
+
+.settings-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+.settings-heading h1 {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+.settings-heading p,
+.settings-section-heading p {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.settings-heading-icon {
+  width: 55px;
+  height: 55px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  color: var(--primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.settings-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow);
+}
+
+.settings-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 23px;
+}
+
+.settings-section-heading h2 {
+  font-size: 17px;
+  margin-bottom: 5px;
+}
+
+.settings-icon {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+
+.settings-icon.purple {
+  color: #7668ed;
+  background: #7668ed18;
+}
+
+.settings-icon.orange {
+  color: #ed9b39;
+  background: #ed9b3918;
+}
+
+.settings-icon.blue {
+  color: #3997e8;
+  background: #3997e818;
+}
+
+.settings-icon.green {
+  color: #27ad79;
+  background: #27ad7918;
+}
+
+/* Appearance */
+
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-secondary);
+  color: var(--text);
+  cursor: pointer;
+  transition: 0.2s ease;
+  text-align: left;
+}
+
+.theme-option span {
+  flex: 1;
+  font-weight: 600;
+}
+
+.theme-option.selected {
+  border: 1.5px solid var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.theme-option:not(.selected):hover {
+  border-color: var(--primary);
+}
+
+/* Notification settings */
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 17px 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.settings-toggle-row:first-child {
+  padding-top: 0;
+}
+
+.settings-toggle-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.settings-toggle-row div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-toggle-row strong {
+  font-size: 14px;
+}
+
+.settings-toggle-row span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.settings-toggle-row input {
+  appearance: none;
+  width: 44px;
+  height: 24px;
+  min-width: 44px;
+  border-radius: 20px;
+  background: #b9bdc9;
+  position: relative;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.settings-toggle-row input::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  top: 3px;
+  left: 3px;
+  border-radius: 50%;
+  background: white;
+  transition: 0.2s ease;
+}
+
+.settings-toggle-row input:checked {
+  background: var(--primary);
+}
+
+.settings-toggle-row input:checked::before {
+  transform: translateX(20px);
+}
+
+/* General preferences */
+
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.settings-field label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-field select {
+  width: 100%;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-secondary);
+  color: var(--text);
+  outline: none;
+  font-size: 14px;
+}
+
+.settings-field select:focus {
+  border-color: var(--primary);
+}
+
+/* Security */
+
+.security-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 17px;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.security-info div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.security-info strong {
+  font-size: 14px;
+}
+
+.security-info span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.security-status {
+  color: #d18a25 !important;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Save and reset */
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 25px 0;
+}
+
+.settings-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 19px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.settings-reset-btn {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.settings-reset-btn:hover {
+  border-color: var(--primary);
+}
+
+.settings-save-btn {
+  color: white;
+  background: var(--primary);
+  border: 1px solid var(--primary);
+}
+
+.settings-save-btn:hover {
+  background: var(--primary-hover);
+}
+
+/* Success message */
+
+.settings-success {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  margin-bottom: 20px;
+  color: #16865d;
+  background: #20b98116;
+  border: 1px solid #20b98145;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+/* Responsive */
+
+@media (max-width: 700px) {
+  .settings-page {
+    padding: 18px;
+  }
+
+  .settings-heading h1 {
+    font-size: 23px;
+  }
+
+  .settings-card {
+    padding: 18px;
+  }
+
+  .theme-options,
+  .settings-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .security-info {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .settings-status {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 450px) {
+  .settings-heading-icon {
+    display: none;
+  }
+
+  .settings-actions {
+    flex-direction: column-reverse;
+  }
+
+  .settings-actions button {
+    width: 100%;
+  }
+
+  .settings-toggle-row {
+    gap: 10px;
+  }
+}

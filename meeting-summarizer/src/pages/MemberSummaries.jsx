@@ -10,74 +10,175 @@ import {
     MessageSquare,
     CalendarDays,
     Sparkles,
-    Target,
-    Clock
+    Target
 } from "lucide-react";
+
 import Layout from "../components/Layout";
+import { getAllMeetings } from "../api/meetingApi";
+import { getAllSummaries } from "../api/summaryApi";
+import { getAllActionItems } from "../api/actionItemApi";
 import "../css/MemberSummaries.css";
 
 function MemberSummaries() {
     const [meetings, setMeetings] = useState([]);
     const [summaries, setSummaries] = useState([]);
+    const [actionItems, setActionItems] = useState([]);
+
     const [search, setSearch] = useState("");
     const [sentimentFilter, setSentimentFilter] = useState("All");
     const [selectedSummary, setSelectedSummary] = useState(null);
 
-    useEffect(() => {
-        const savedMeetings = JSON.parse(
-            localStorage.getItem("meetmind-meetings") || "[]"
-        );
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
-        const savedSummaries = JSON.parse(
-            localStorage.getItem("meetmind-summaries") || "{}"
-        );
+    // Handle different API response formats.
+    const getArray = (response) => {
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response?.data)) return response.data;
+        if (Array.isArray(response?.content)) return response.content;
+        if (Array.isArray(response?.data?.content)) {
+            return response.data.content;
+        }
+        return [];
+    };
 
-        setMeetings(savedMeetings);
+    // Convert backend JSON/string fields into arrays.
+    const parseList = (value) => {
+        if (Array.isArray(value)) return value;
 
-        const summaryList = Object.entries(savedSummaries).map(
-            ([meetingId, summary]) => {
-                const meeting = savedMeetings.find(
-                    item => String(item.id) === String(meetingId)
-                );
+        if (!value) return [];
 
-                return {
-                    ...summary,
-                    meetingId,
-                    meetingTitle: meeting?.title || "Untitled Meeting",
-                    meetingDate: meeting?.date || "",
-                    meetingTime: meeting?.time || ""
-                };
+        if (typeof value === "string") {
+            const trimmed = value.trim();
+
+            if (!trimmed) return [];
+
+            try {
+                const parsed = JSON.parse(trimmed);
+                if (Array.isArray(parsed)) return parsed;
+            } catch {
+                // Treat normal text as a list separated by new lines.
             }
+
+            return trimmed
+                .split(/\n/)
+                .map(item => item.replace(/^[-•*]\s*/, "").trim())
+                .filter(Boolean);
+        }
+
+        return [];
+    };
+
+    const getItemText = (item) => {
+        if (typeof item === "string") return item;
+
+        return (
+            item?.text ||
+            item?.title ||
+            item?.name ||
+            item?.task ||
+            item?.description ||
+            JSON.stringify(item)
+        );
+    };
+
+    const normalizeSummary = (summary, meetingList, taskList) => {
+        const meeting = meetingList.find(
+            item => String(item.id) === String(summary.meetingId)
         );
 
-        setSummaries(summaryList);
+        const relatedTasks = taskList.filter(
+            task => String(task.meetingId) === String(summary.meetingId)
+        );
+
+        return {
+            ...summary,
+            id: summary.id,
+            meetingId: summary.meetingId,
+            meetingTitle: meeting?.title || "Untitled Meeting",
+            meetingDate: meeting?.meetingDate || summary.createdAt || "",
+            meetingTime: meeting?.meetingTime || "",
+            overview: summary.overview || "",
+            detailedSummary: summary.detailedSummary || "",
+            keyPoints: parseList(summary.keyPoints),
+            decisions: parseList(summary.decisions),
+            topics: parseList(summary.topics),
+            actionItems: relatedTasks,
+            sentiment: summary.sentiment || "Not Available"
+        };
+    };
+
+    // Load data from backend.
+    const fetchData = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const [meetingResponse, summaryResponse, taskResponse] =
+                await Promise.all([
+                    getAllMeetings(),
+                    getAllSummaries(),
+                    getAllActionItems()
+                ]);
+
+            const meetingList = getArray(meetingResponse);
+            const summaryList = getArray(summaryResponse);
+            const taskList = getArray(taskResponse);
+
+            setMeetings(meetingList);
+            setActionItems(taskList);
+
+            const normalizedSummaries = summaryList.map(summary =>
+                normalizeSummary(summary, meetingList, taskList)
+            );
+
+            setSummaries(normalizedSummaries);
+        } catch (err) {
+            console.error("Error loading member summaries:", err);
+
+            setError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                "Unable to load summaries. Please check your backend connection."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchData();
     }, []);
 
+    // Search and sentiment filtering.
     const filteredSummaries = useMemo(() => {
         return summaries.filter(summary => {
             const searchText = search.toLowerCase();
 
             const matchesSearch =
                 (summary.meetingTitle || "").toLowerCase().includes(searchText) ||
-                (summary.overview || "").toLowerCase().includes(searchText);
+                (summary.overview || "").toLowerCase().includes(searchText) ||
+                (summary.detailedSummary || "").toLowerCase().includes(searchText);
 
-            const sentiment = String(summary.sentiment || "Not Available").toLowerCase();
+            const sentiment = String(
+                summary.sentiment || "Not Available"
+            ).toLowerCase();
 
             const matchesSentiment =
                 sentimentFilter === "All" ||
-                sentiment === sentimentFilter.toLowerCase();
+                sentiment.includes(sentimentFilter.toLowerCase());
 
             return matchesSearch && matchesSentiment;
         });
     }, [summaries, search, sentimentFilter]);
 
     const totalKeyPoints = summaries.reduce(
-        (total, item) => total + (Array.isArray(item.keyPoints) ? item.keyPoints.length : 0),
+        (total, item) => total + item.keyPoints.length,
         0
     );
 
     const totalDecisions = summaries.reduce(
-        (total, item) => total + (Array.isArray(item.decisions) ? item.decisions.length : 0),
+        (total, item) => total + item.decisions.length,
         0
     );
 
@@ -114,7 +215,9 @@ function MemberSummaries() {
                         <span className="member-summary-label">
                             <Sparkles size={15} /> AI INSIGHTS
                         </span>
+
                         <h1>Meeting Summaries</h1>
+
                         <p>
                             Review AI-generated summaries and important meeting outcomes.
                         </p>
@@ -122,7 +225,6 @@ function MemberSummaries() {
                 </div>
 
                 {/* Statistics */}
-
                 <div className="member-summary-stats">
 
                     <div className="member-summary-stat-card">
@@ -158,11 +260,11 @@ function MemberSummaries() {
                 </div>
 
                 {/* Search and Filter */}
-
                 <div className="member-summary-toolbar">
 
                     <div className="member-summary-search">
                         <Search size={19} />
+
                         <input
                             type="text"
                             placeholder="Search meeting or summary..."
@@ -184,23 +286,43 @@ function MemberSummaries() {
                 </div>
 
                 {/* Summary Cards */}
-
                 <div className="member-summary-section-heading">
                     <div>
                         <h2>Available Summaries</h2>
-                        <p>
-                            {filteredSummaries.length} summaries found
-                        </p>
+                        <p>{filteredSummaries.length} summaries found</p>
                     </div>
                 </div>
 
-                {filteredSummaries.length === 0 ? (
+                {loading ? (
+
+                    <div className="member-summary-empty">
+                        <h3>Loading summaries...</h3>
+                        <p>Please wait while meeting summaries are loaded.</p>
+                    </div>
+
+                ) : error ? (
+
+                    <div className="member-summary-empty">
+                        <h3>Unable to load summaries</h3>
+                        <p>{error}</p>
+
+                        <button
+                            className="member-view-summary-btn"
+                            onClick={fetchData}
+                        >
+                            Try Again
+                        </button>
+                    </div>
+
+                ) : filteredSummaries.length === 0 ? (
 
                     <div className="member-summary-empty">
                         <div className="member-empty-icon">
                             <FileText size={32} />
                         </div>
+
                         <h3>No summaries found</h3>
+
                         <p>
                             Meeting summaries will appear here when they are available.
                         </p>
@@ -214,7 +336,7 @@ function MemberSummaries() {
 
                             <div
                                 className="member-summary-card"
-                                key={summary.meetingId || index}
+                                key={summary.id || `${summary.meetingId}-${index}`}
                             >
 
                                 <div className="member-summary-card-top">
@@ -222,8 +344,10 @@ function MemberSummaries() {
                                         <FileText size={21} />
                                     </div>
 
-                                    <span className={`member-sentiment ${getSentimentClass(summary.sentiment)}`}>
-                                        {summary.sentiment || "Not Available"}
+                                    <span
+                                        className={`member-sentiment ${getSentimentClass(summary.sentiment)}`}
+                                    >
+                                        {summary.sentiment}
                                     </span>
                                 </div>
 
@@ -235,18 +359,19 @@ function MemberSummaries() {
                                 </div>
 
                                 <p className="member-summary-overview">
-                                    {summary.overview || "No overview available for this meeting."}
+                                    {summary.overview ||
+                                        "No overview available for this meeting."}
                                 </p>
 
                                 <div className="member-summary-card-info">
                                     <span>
                                         <MessageSquare size={15} />
-                                        {summary.keyPoints?.length || 0} Key Points
+                                        {summary.keyPoints.length} Key Points
                                     </span>
 
                                     <span>
                                         <CheckCircle size={15} />
-                                        {summary.decisions?.length || 0} Decisions
+                                        {summary.decisions.length} Decisions
                                     </span>
                                 </div>
 
@@ -267,7 +392,6 @@ function MemberSummaries() {
                 )}
 
                 {/* Summary Details Modal */}
-
                 {selectedSummary && (
 
                     <div
@@ -284,7 +408,9 @@ function MemberSummaries() {
                                     <span className="member-summary-label">
                                         <Sparkles size={14} /> AI MEETING REPORT
                                     </span>
+
                                     <h2>{selectedSummary.meetingTitle}</h2>
+
                                     <p>
                                         {formatDate(selectedSummary.meetingDate)}
                                         {selectedSummary.meetingTime
@@ -307,9 +433,18 @@ function MemberSummaries() {
                                     <h3>
                                         <FileText size={19} /> Meeting Overview
                                     </h3>
+
                                     <p>
-                                        {selectedSummary.overview || "No overview available."}
+                                        {selectedSummary.overview ||
+                                            "No overview available."}
                                     </p>
+
+                                    {selectedSummary.detailedSummary && (
+                                        <>
+                                            <h3>Detailed Summary</h3>
+                                            <p>{selectedSummary.detailedSummary}</p>
+                                        </>
+                                    )}
                                 </section>
 
                                 <section className="member-detail-section">
@@ -317,13 +452,11 @@ function MemberSummaries() {
                                         <MessageSquare size={19} /> Key Discussion Points
                                     </h3>
 
-                                    {selectedSummary.keyPoints?.length ? (
+                                    {selectedSummary.keyPoints.length > 0 ? (
                                         <ul>
                                             {selectedSummary.keyPoints.map((point, index) => (
                                                 <li key={index}>
-                                                    {typeof point === "string"
-                                                        ? point
-                                                        : point.text || point.title || JSON.stringify(point)}
+                                                    {getItemText(point)}
                                                 </li>
                                             ))}
                                         </ul>
@@ -337,13 +470,11 @@ function MemberSummaries() {
                                         <CheckCircle size={19} /> Decisions
                                     </h3>
 
-                                    {selectedSummary.decisions?.length ? (
+                                    {selectedSummary.decisions.length > 0 ? (
                                         <ul>
                                             {selectedSummary.decisions.map((decision, index) => (
                                                 <li key={index}>
-                                                    {typeof decision === "string"
-                                                        ? decision
-                                                        : decision.text || decision.title || JSON.stringify(decision)}
+                                                    {getItemText(decision)}
                                                 </li>
                                             ))}
                                         </ul>
@@ -357,13 +488,11 @@ function MemberSummaries() {
                                         <ListChecks size={19} /> Action Items
                                     </h3>
 
-                                    {selectedSummary.actionItems?.length ? (
+                                    {selectedSummary.actionItems.length > 0 ? (
                                         <ul>
                                             {selectedSummary.actionItems.map((item, index) => (
                                                 <li key={index}>
-                                                    {typeof item === "string"
-                                                        ? item
-                                                        : item.title || item.task || item.description || JSON.stringify(item)}
+                                                    {item.title || item.task || item.description}
                                                 </li>
                                             ))}
                                         </ul>
@@ -377,13 +506,11 @@ function MemberSummaries() {
                                         <Target size={19} /> Topics Discussed
                                     </h3>
 
-                                    {selectedSummary.topics?.length ? (
+                                    {selectedSummary.topics.length > 0 ? (
                                         <div className="member-topic-list">
                                             {selectedSummary.topics.map((topic, index) => (
                                                 <span key={index}>
-                                                    {typeof topic === "string"
-                                                        ? topic
-                                                        : topic.name || topic.title || JSON.stringify(topic)}
+                                                    {getItemText(topic)}
                                                 </span>
                                             ))}
                                         </div>
@@ -397,8 +524,10 @@ function MemberSummaries() {
                                         <Sparkles size={19} /> Meeting Sentiment
                                     </h3>
 
-                                    <span className={`member-sentiment ${getSentimentClass(selectedSummary.sentiment)}`}>
-                                        {selectedSummary.sentiment || "Not Available"}
+                                    <span
+                                        className={`member-sentiment ${getSentimentClass(selectedSummary.sentiment)}`}
+                                    >
+                                        {selectedSummary.sentiment}
                                     </span>
                                 </section>
 

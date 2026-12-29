@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+
 import {
     Search,
     Plus,
@@ -19,95 +20,99 @@ import {
 import Layout from "../components/Layout";
 import "../css/Meetings.css";
 
-const initialMeetings = [
-    {
-        id: 1,
-        title: "Weekly Team Meeting",
-        description: "Discuss weekly progress, blockers, and upcoming tasks.",
-        date: "2026-12-14",
-        time: "10:00",
-        participants: 8,
-        type: "Audio",
-        status: "Completed"
-    },
-    {
-        id: 2,
-        title: "Project Planning Discussion",
-        description: "Plan project milestones and allocate team responsibilities.",
-        date: "2026-12-16",
-        time: "14:30",
-        participants: 12,
-        type: "Video",
-        status: "Scheduled"
-    },
-    {
-        id: 3,
-        title: "Marketing Strategy Meeting",
-        description: "Review marketing performance and discuss new campaigns.",
-        date: "2026-12-12",
-        time: "11:00",
-        participants: 6,
-        type: "Audio",
-        status: "Completed"
-    },
-    {
-        id: 4,
-        title: "Product Review Meeting",
-        description: "Review product development progress and feedback.",
-        date: "2026-12-18",
-        time: "16:00",
-        participants: 10,
-        type: "Video",
-        status: "Scheduled"
-    },
-    {
-        id: 5,
-        title: "Client Discussion",
-        description: "Discuss client requirements and project updates.",
-        date: "2026-12-10",
-        time: "15:00",
-        participants: 5,
-        type: "Video",
-        status: "Processing"
-    }
-];
+import {
+    getAllMeetings,
+    updateMeeting,
+    deleteMeeting as deleteMeetingApi
+} from "../api/meetingApi";
+
+// Convert backend data into the format used by this page
+const normalizeMeeting = (meeting) => {
+    const meetingDate = meeting.meetingDate || meeting.date || "";
+
+    const participants = Array.isArray(meeting.participants)
+        ? meeting.participants
+        : [];
+
+    return {
+        ...meeting,
+        id: meeting.id,
+        title: meeting.title || "",
+        description: meeting.description || "",
+        date: meetingDate ? meetingDate.split("T")[0] : "",
+        time: meetingDate.includes("T")
+            ? meetingDate.split("T")[1].substring(0, 5)
+            : meeting.time || "",
+        participants,
+        participantCount: Array.isArray(meeting.participants)
+            ? participants.length
+            : Number(meeting.participantCount || meeting.participants || 0),
+        type: meeting.type || meeting.meetingType || "Video",
+        status: formatStatus(meeting.status)
+    };
+};
+
+const formatStatus = (status) => {
+    if (!status) return "Scheduled";
+
+    const value = String(status).toLowerCase();
+
+    return value.charAt(0).toUpperCase() + value.slice(1);
+};
 
 function Meetings() {
     const navigate = useNavigate();
     const location = useLocation();
 
-    // Load meetings from localStorage
-    const [meetings, setMeetings] = useState(() => {
-        try {
-            const savedMeetings = localStorage.getItem("meetmind-meetings");
-            return savedMeetings
-                ? JSON.parse(savedMeetings)
-                : initialMeetings;
-        } catch {
-            return initialMeetings;
-        }
-    });
-
+    const [meetings, setMeetings] = useState([]);
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
+
     const [editingMeeting, setEditingMeeting] = useState(null);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(null);
 
-    // Save meetings whenever the list changes
-    useEffect(() => {
-        localStorage.setItem(
-            "meetmind-meetings",
-            JSON.stringify(meetings)
-        );
-    }, [meetings]);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
 
-    // Open the edit modal when returning from Meeting Details
+    // Load meetings from Spring Boot backend
+    const loadMeetings = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const response = await getAllMeetings();
+
+            const data = Array.isArray(response)
+                ? response
+                : response.content || response.data || [];
+
+            setMeetings(data.map(normalizeMeeting));
+
+        } catch (err) {
+            console.error("Meeting loading error:", err);
+            setError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                "Unable to load meetings. Please check your backend."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadMeetings();
+    }, []);
+
+    // Open edit modal when returning from Meeting Details
     useEffect(() => {
         const editMeetingId = location.state?.editMeetingId;
 
-        if (editMeetingId) {
+        if (editMeetingId && meetings.length > 0) {
             const meetingToEdit = meetings.find(
-                (meeting) => String(meeting.id) === String(editMeetingId)
+                (meeting) =>
+                    String(meeting.id) === String(editMeetingId)
             );
 
             if (meetingToEdit) {
@@ -121,7 +126,7 @@ function Meetings() {
         }
     }, [location.state, location.pathname, meetings, navigate]);
 
-    // Search and filter
+    // Search and filter meetings
     const filteredMeetings = meetings.filter((meeting) => {
         const title = (meeting.title || "").toLowerCase();
         const description = (meeting.description || "").toLowerCase();
@@ -148,8 +153,8 @@ function Meetings() {
         }));
     };
 
-    // Save edited meeting
-    const saveMeeting = (e) => {
+    // Save updated meeting to backend
+    const saveMeeting = async (e) => {
         e.preventDefault();
 
         if (!editingMeeting.title.trim()) {
@@ -157,46 +162,100 @@ function Meetings() {
             return;
         }
 
-        setMeetings((previous) =>
-            previous.map((meeting) =>
-                String(meeting.id) === String(editingMeeting.id)
-                    ? {
-                        ...editingMeeting,
-                        participants: Number(editingMeeting.participants)
-                    }
-                    : meeting
-            )
-        );
+        try {
+            setSaving(true);
+            setError("");
 
-        setEditingMeeting(null);
+            const meetingDate = editingMeeting.date
+                ? `${editingMeeting.date}T${editingMeeting.time || "00:00"}:00`
+                : null;
+
+            const meetingData = {
+                title: editingMeeting.title.trim(),
+                description: editingMeeting.description || "",
+                meetingDate,
+                location: editingMeeting.location || "",
+                status: (editingMeeting.status || "Scheduled").toUpperCase(),
+                createdByUserId: editingMeeting.createdByUserId,
+                participants: Array.isArray(editingMeeting.participants)
+                    ? editingMeeting.participants
+                    : []
+            };
+
+            await updateMeeting(editingMeeting.id, meetingData);
+
+            await loadMeetings();
+
+            setEditingMeeting(null);
+
+            alert("Meeting updated successfully!");
+
+        } catch (err) {
+            console.error("Meeting update error:", err);
+
+            setError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                "Unable to update meeting."
+            );
+        } finally {
+            setSaving(false);
+        }
     };
 
-    // Delete meeting
-    const deleteMeeting = () => {
-        setMeetings((previous) =>
-            previous.filter(
-                (meeting) =>
-                    String(meeting.id) !== String(showDeleteConfirm)
-            )
-        );
+    // Delete meeting from backend
+    const deleteMeeting = async () => {
+        try {
+            setError("");
 
-        setShowDeleteConfirm(null);
+            await deleteMeetingApi(showDeleteConfirm);
+
+            setMeetings((previous) =>
+                previous.filter(
+                    (meeting) =>
+                        String(meeting.id) !== String(showDeleteConfirm)
+                )
+            );
+
+            setShowDeleteConfirm(null);
+
+            alert("Meeting deleted successfully!");
+
+        } catch (err) {
+            console.error("Meeting deletion error:", err);
+
+            setError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                "Unable to delete meeting."
+            );
+
+            setShowDeleteConfirm(null);
+        }
     };
 
     // Format date
     const formatDate = (date) => {
         if (!date) return "Not specified";
 
-        return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric"
-        });
+        return new Date(`${date}T00:00:00`).toLocaleDateString(
+            "en-IN",
+            {
+                day: "2-digit",
+                month: "short",
+                year: "numeric"
+            }
+        );
     };
 
     // Open details page
     const viewMeeting = (meeting) => {
         navigate(`/organizer/meetings/${meeting.id}`);
+    };
+
+    // Participant count
+    const getParticipantCount = (meeting) => {
+        return meeting.participantCount || 0;
     };
 
     return (
@@ -224,6 +283,21 @@ function Meetings() {
                     </button>
                 </div>
 
+                {/* ERROR MESSAGE */}
+                {error && (
+                    <div
+                        style={{
+                            background: "#fee2e2",
+                            color: "#991b1b",
+                            padding: "12px 16px",
+                            borderRadius: "8px",
+                            marginBottom: "16px"
+                        }}
+                    >
+                        {error}
+                    </div>
+                )}
+
                 {/* SUMMARY CARDS */}
                 <div className="meetings-summary">
 
@@ -244,9 +318,11 @@ function Meetings() {
                         <div>
                             <p>Completed</p>
                             <h2>
-                                {meetings.filter(
-                                    (m) => m.status === "Completed"
-                                ).length}
+                                {
+                                    meetings.filter(
+                                        (m) => m.status === "Completed"
+                                    ).length
+                                }
                             </h2>
                         </div>
                     </div>
@@ -258,9 +334,11 @@ function Meetings() {
                         <div>
                             <p>Scheduled</p>
                             <h2>
-                                {meetings.filter(
-                                    (m) => m.status === "Scheduled"
-                                ).length}
+                                {
+                                    meetings.filter(
+                                        (m) => m.status === "Scheduled"
+                                    ).length
+                                }
                             </h2>
                         </div>
                     </div>
@@ -274,8 +352,7 @@ function Meetings() {
                             <h2>
                                 {meetings.reduce(
                                     (total, meeting) =>
-                                        total +
-                                        Number(meeting.participants || 0),
+                                        total + getParticipantCount(meeting),
                                     0
                                 )}
                             </h2>
@@ -297,7 +374,9 @@ function Meetings() {
                                 type="text"
                                 placeholder="Search meetings..."
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={(e) =>
+                                    setSearch(e.target.value)
+                                }
                             />
                         </div>
 
@@ -336,7 +415,16 @@ function Meetings() {
                             </thead>
 
                             <tbody>
-                                {filteredMeetings.map((meeting) => (
+
+                                {loading ? (
+                                    <tr>
+                                        <td colSpan="6">
+                                            <div className="meetings-empty">
+                                                Loading meetings...
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ) : filteredMeetings.map((meeting) => (
                                     <tr key={meeting.id}>
 
                                         <td>
@@ -364,7 +452,7 @@ function Meetings() {
                                         <td>
                                             <div className="meeting-participants">
                                                 <Users size={16} />
-                                                {meeting.participants || 0}
+                                                {getParticipantCount(meeting)}
                                             </div>
                                         </td>
 
@@ -375,7 +463,7 @@ function Meetings() {
                                                 ) : (
                                                     <Video size={15} />
                                                 )}
-                                                {meeting.type || "Video"}
+                                                {meeting.type}
                                             </span>
                                         </td>
 
@@ -385,14 +473,13 @@ function Meetings() {
                                                     (meeting.status || "Scheduled").toLowerCase()
                                                 }`}
                                             >
-                                                {meeting.status || "Scheduled"}
+                                                {meeting.status}
                                             </span>
                                         </td>
 
                                         <td>
                                             <div className="meeting-actions">
 
-                                                {/* VIEW */}
                                                 <button
                                                     title="View Meeting Details"
                                                     onClick={() =>
@@ -402,7 +489,6 @@ function Meetings() {
                                                     <Eye size={17} />
                                                 </button>
 
-                                                {/* EDIT */}
                                                 <button
                                                     title="Edit Meeting"
                                                     onClick={() =>
@@ -414,7 +500,6 @@ function Meetings() {
                                                     <Pencil size={17} />
                                                 </button>
 
-                                                {/* DELETE */}
                                                 <button
                                                     title="Delete Meeting"
                                                     className="delete-action"
@@ -433,7 +518,7 @@ function Meetings() {
                                     </tr>
                                 ))}
 
-                                {filteredMeetings.length === 0 && (
+                                {!loading && filteredMeetings.length === 0 && (
                                     <tr>
                                         <td colSpan="6">
                                             <div className="meetings-empty">
@@ -447,6 +532,7 @@ function Meetings() {
                                         </td>
                                     </tr>
                                 )}
+
                             </tbody>
 
                         </table>
@@ -517,26 +603,6 @@ function Meetings() {
                                     required
                                 />
 
-                                <label>Participants</label>
-                                <input
-                                    type="number"
-                                    name="participants"
-                                    min="0"
-                                    value={editingMeeting.participants ?? 0}
-                                    onChange={handleEditChange}
-                                    required
-                                />
-
-                                <label>Meeting Type</label>
-                                <select
-                                    name="type"
-                                    value={editingMeeting.type || "Video"}
-                                    onChange={handleEditChange}
-                                >
-                                    <option value="Video">Video</option>
-                                    <option value="Audio">Audio</option>
-                                </select>
-
                                 <label>Status</label>
                                 <select
                                     name="status"
@@ -552,8 +618,9 @@ function Meetings() {
                                 <button
                                     type="submit"
                                     className="meetings-save-btn"
+                                    disabled={saving}
                                 >
-                                    Save Changes
+                                    {saving ? "Saving..." : "Save Changes"}
                                 </button>
                             </form>
                         </div>

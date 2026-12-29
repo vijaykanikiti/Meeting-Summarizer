@@ -9,10 +9,11 @@ import {
     FileText,
     X,
     Video,
-    Headphones,
-    MapPin
+    Headphones
 } from "lucide-react";
+
 import Layout from "../components/Layout";
+import { getAllMeetings } from "../api/meetingApi";
 import "../css/MemberMeetings.css";
 
 function MemberMeetings() {
@@ -20,23 +21,90 @@ function MemberMeetings() {
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [selectedMeeting, setSelectedMeeting] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    // Convert backend meeting data into the format used by this page.
+    const normalizeMeeting = (meeting) => {
+        const participants = Array.isArray(meeting.participants)
+            ? meeting.participants
+            : [];
+
+        const description = meeting.description || "";
+
+        // Agenda was saved inside description by CreateMeeting.jsx.
+        const agendaMatch = description.match(/Agenda:\s*([\s\S]*)/i);
+
+        const cleanDescription = agendaMatch
+            ? description.replace(/Agenda:\s*[\s\S]*/i, "").trim()
+            : description;
+
+        const rawStatus = String(meeting.status || "SCHEDULED")
+            .toUpperCase()
+            .replace(/[\s-]+/g, "_");
+
+        const statusMap = {
+            SCHEDULED: "Scheduled",
+            COMPLETED: "Completed",
+            PROCESSING: "Processing",
+            CANCELLED: "Cancelled",
+            IN_PROGRESS: "Processing",
+            PENDING: "Scheduled"
+        };
+
+        return {
+            id: meeting.id,
+            title: meeting.title || "Untitled Meeting",
+            description: cleanDescription,
+            agenda: agendaMatch ? agendaMatch[1].trim() : "",
+            date: meeting.meetingDate || "",
+            time: meeting.meetingTime || "",
+            type: meeting.meetingType || meeting.type || "Audio",
+            status: statusMap[rawStatus] || meeting.status || "Scheduled",
+            participantNames: participants,
+            participants: participants.length
+        };
+    };
+
+    // Fetch meetings from Spring Boot backend.
+    const fetchMeetings = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const response = await getAllMeetings();
+
+            const meetingList = Array.isArray(response)
+                ? response
+                : response?.data || response?.content || [];
+
+            setMeetings(meetingList.map(normalizeMeeting));
+        } catch (err) {
+            console.error("Error fetching meetings:", err);
+
+            setError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                "Unable to load meetings. Please check your backend connection."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
 
     useEffect(() => {
-        const savedMeetings = JSON.parse(
-            localStorage.getItem("meetmind-meetings") || "[]"
-        );
-
-        setMeetings(savedMeetings);
+        fetchMeetings();
     }, []);
 
     const filteredMeetings = useMemo(() => {
         return meetings.filter((meeting) => {
             const matchesSearch =
-                meeting.title?.toLowerCase().includes(search.toLowerCase()) ||
-                meeting.description?.toLowerCase().includes(search.toLowerCase());
+                meeting.title.toLowerCase().includes(search.toLowerCase()) ||
+                meeting.description.toLowerCase().includes(search.toLowerCase());
 
             const matchesStatus =
-                statusFilter === "All" || meeting.status === statusFilter;
+                statusFilter === "All" ||
+                meeting.status === statusFilter;
 
             return matchesSearch && matchesStatus;
         });
@@ -51,7 +119,7 @@ function MemberMeetings() {
     ).length;
 
     const totalParticipants = meetings.reduce(
-        (total, meeting) => total + Number(meeting.participants || 0),
+        (total, meeting) => total + meeting.participants,
         0
     );
 
@@ -163,20 +231,37 @@ function MemberMeetings() {
                         </div>
                     </div>
 
-                    {filteredMeetings.length > 0 ? (
+                    {loading ? (
+                        <div className="member-meetings-empty">
+                            <p>Loading meetings...</p>
+                        </div>
+                    ) : error ? (
+                        <div className="member-meetings-empty">
+                            <h3>Unable to load meetings</h3>
+                            <p>{error}</p>
+                            <button
+                                className="member-view-meeting-btn"
+                                onClick={fetchMeetings}
+                            >
+                                Try Again
+                            </button>
+                        </div>
+                    ) : filteredMeetings.length > 0 ? (
                         <div className="member-meeting-grid">
                             {filteredMeetings.map((meeting) => (
                                 <div className="member-meeting-card" key={meeting.id}>
                                     <div className="member-meeting-card-top">
                                         <div className="member-meeting-type-icon">
-                                            {meeting.type === "Video" ? (
+                                            {meeting.type.toLowerCase() === "video" ? (
                                                 <Video size={21} />
                                             ) : (
                                                 <Headphones size={21} />
                                             )}
                                         </div>
 
-                                        <span className={`member-meeting-status ${getStatusClass(meeting.status)}`}>
+                                        <span
+                                            className={`member-meeting-status ${getStatusClass(meeting.status)}`}
+                                        >
                                             {meeting.status}
                                         </span>
                                     </div>
@@ -184,7 +269,8 @@ function MemberMeetings() {
                                     <h3>{meeting.title}</h3>
 
                                     <p className="member-meeting-description">
-                                        {meeting.description || "No meeting description available."}
+                                        {meeting.description ||
+                                            "No meeting description available."}
                                     </p>
 
                                     <div className="member-meeting-meta">
@@ -200,7 +286,7 @@ function MemberMeetings() {
 
                                         <span>
                                             <Users size={15} />
-                                            {meeting.participants || 0} Participants
+                                            {meeting.participants} Participants
                                         </span>
                                     </div>
 
@@ -251,7 +337,10 @@ function MemberMeetings() {
 
                             <div className="member-modal-title">
                                 <h3>{selectedMeeting.title}</h3>
-                                <span className={`member-meeting-status ${getStatusClass(selectedMeeting.status)}`}>
+
+                                <span
+                                    className={`member-meeting-status ${getStatusClass(selectedMeeting.status)}`}
+                                >
                                     {selectedMeeting.status}
                                 </span>
                             </div>
@@ -272,38 +361,40 @@ function MemberMeetings() {
                                 <div>
                                     <Users size={19} />
                                     <span>Participants</span>
-                                    <strong>{selectedMeeting.participants || 0}</strong>
+                                    <strong>{selectedMeeting.participants}</strong>
                                 </div>
 
                                 <div>
-                                    {selectedMeeting.type === "Video" ? (
+                                    {selectedMeeting.type.toLowerCase() === "video" ? (
                                         <Video size={19} />
                                     ) : (
                                         <Headphones size={19} />
                                     )}
                                     <span>Meeting Type</span>
-                                    <strong>{selectedMeeting.type || "Audio"}</strong>
+                                    <strong>{selectedMeeting.type}</strong>
                                 </div>
                             </div>
 
                             <div className="member-modal-section">
                                 <h4>Description</h4>
                                 <p>
-                                    {selectedMeeting.description || "No description provided."}
+                                    {selectedMeeting.description ||
+                                        "No description provided."}
                                 </p>
                             </div>
 
                             <div className="member-modal-section">
                                 <h4>Agenda</h4>
                                 <p>
-                                    {selectedMeeting.agenda || "No agenda provided."}
+                                    {selectedMeeting.agenda ||
+                                        "No agenda provided."}
                                 </p>
                             </div>
 
                             <div className="member-modal-section">
                                 <h4>Participants</h4>
 
-                                {selectedMeeting.participantNames?.length > 0 ? (
+                                {selectedMeeting.participantNames.length > 0 ? (
                                     <div className="member-participant-list">
                                         {selectedMeeting.participantNames.map(
                                             (name, index) => (

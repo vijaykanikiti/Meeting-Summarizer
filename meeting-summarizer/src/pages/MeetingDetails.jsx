@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 
 import Layout from "../components/Layout";
+import { getMeetingById } from "../api/meetingApi";
 import "../css/MeetingDetails.css";
 
 function MeetingDetails() {
@@ -20,30 +22,73 @@ function MeetingDetails() {
     const navigate = useNavigate();
 
     const [meeting, setMeeting] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
+    // Load meeting details from backend
     useEffect(() => {
-        try {
-            const savedMeetings = JSON.parse(
-                localStorage.getItem("meetmind-meetings") || "[]"
-            );
+        let isMounted = true;
 
-            const selectedMeeting = savedMeetings.find(
-                (item) => String(item.id) === String(id)
-            );
+        const loadMeeting = async () => {
+            try {
+                setLoading(true);
+                setError("");
 
-            setMeeting(selectedMeeting || null);
-        } catch {
-            setMeeting(null);
-        }
+                const response = await getMeetingById(id);
+
+                // Support both direct response and wrapped response
+                const meetingData = response?.data || response;
+
+                if (isMounted) {
+                    setMeeting(meetingData || null);
+                }
+            } catch (err) {
+                console.error("Error loading meeting:", err);
+
+                if (isMounted) {
+                    setMeeting(null);
+                    setError(
+                        err.response?.data?.message ||
+                        "Unable to load meeting details. Please try again."
+                    );
+                }
+            } finally {
+                if (isMounted) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        loadMeeting();
+
+        return () => {
+            isMounted = false;
+        };
     }, [id]);
 
+    // Loading screen
+    if (loading) {
+        return (
+            <Layout userRole="organizer">
+                <div className="meeting-not-found">
+                    <p>Loading meeting details...</p>
+                </div>
+            </Layout>
+        );
+    }
+
+    // Meeting not found or API error
     if (!meeting) {
         return (
             <Layout userRole="organizer">
                 <div className="meeting-not-found">
                     <FileText size={48} />
                     <h2>Meeting Not Found</h2>
-                    <p>This meeting does not exist or may have been removed.</p>
+                    <p>
+                        {error ||
+                            "This meeting does not exist or may have been removed."}
+                    </p>
+
                     <button onClick={() => navigate("/organizer/meetings")}>
                         <ArrowLeft size={17} />
                         Back to Meetings
@@ -53,28 +98,85 @@ function MeetingDetails() {
         );
     }
 
-    const participantNames = Array.isArray(meeting.participantNames)
+    // Backend may return participants as strings or objects
+    const participants = Array.isArray(meeting.participants)
+        ? meeting.participants
+        : Array.isArray(meeting.participantNames)
         ? meeting.participantNames
         : [];
 
-    const formattedDate = meeting.date
-        ? new Date(`${meeting.date}T00:00:00`).toLocaleDateString("en-IN", {
+    const participantNames = participants.map((person) => {
+        if (typeof person === "string") {
+            return person;
+        }
+
+        return (
+            person?.name ||
+            person?.fullName ||
+            person?.email ||
+            "Unknown Participant"
+        );
+    });
+
+    // Read meeting date
+    const meetingDate = meeting.meetingDate || meeting.date || "";
+
+    const dateOnly = meetingDate
+        ? String(meetingDate).split("T")[0]
+        : "";
+
+    const formattedDate = dateOnly
+        ? new Date(`${dateOnly}T00:00:00`).toLocaleDateString("en-IN", {
               day: "numeric",
               month: "long",
               year: "numeric"
           })
         : "Not specified";
 
-    const formattedTime = meeting.time
-        ? new Date(`2000-01-01T${meeting.time}`).toLocaleTimeString("en-IN", {
+    // Read meeting time
+    const meetingTime =
+        meeting.meetingTime ||
+        meeting.time ||
+        (String(meetingDate).includes("T")
+            ? String(meetingDate).split("T")[1]
+            : "");
+
+    const formattedTime = meetingTime
+        ? new Date(`2000-01-01T${meetingTime}`).toLocaleTimeString("en-IN", {
               hour: "2-digit",
               minute: "2-digit"
           })
         : "Not specified";
 
+    // Meeting type
+    const meetingType = meeting.meetingType || meeting.type || "Video";
+
+    // Extract agenda from description if it was saved there
+    const fullDescription = meeting.description || "";
+    const agendaMatch = fullDescription.match(
+        /(?:^|\n)Agenda:\s*([\s\S]*)$/i
+    );
+
+    const agenda = meeting.agenda || (agendaMatch ? agendaMatch[1].trim() : "");
+
+    const description = agendaMatch
+        ? fullDescription.substring(0, agendaMatch.index).trim()
+        : fullDescription;
+
+    const status = meeting.status || "SCHEDULED";
+    const statusClass = String(status).toLowerCase().replace(/\s+/g, "-");
+    const displayStatus = String(status)
+        .toLowerCase()
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+    const participantCount =
+        meeting.participantCount ??
+        (participants.length || meeting.participantsCount || 0);
+
     const handleEdit = () => {
         navigate("/organizer/meetings", {
-            state: { editMeetingId: meeting.id }
+            state: { editMeetingId: meeting.id || id }
         });
     };
 
@@ -90,7 +192,10 @@ function MeetingDetails() {
                         Back to Meetings
                     </button>
 
-                    <button className="details-edit-btn" onClick={handleEdit}>
+                    <button
+                        className="details-edit-btn"
+                        onClick={handleEdit}
+                    >
                         <Edit size={17} />
                         Edit Meeting
                     </button>
@@ -99,19 +204,17 @@ function MeetingDetails() {
                 <div className="meeting-details-heading">
                     <div>
                         <span className="details-label">MEETING DETAILS</span>
-                        <h1>{meeting.title}</h1>
+
+                        <h1>{meeting.title || "Untitled Meeting"}</h1>
+
                         <p>
-                            {meeting.description ||
+                            {description ||
                                 "No meeting description provided."}
                         </p>
                     </div>
 
-                    <span
-                        className={`details-status ${
-                            meeting.status?.toLowerCase() || "scheduled"
-                        }`}
-                    >
-                        {meeting.status || "Scheduled"}
+                    <span className={`details-status ${statusClass}`}>
+                        {displayStatus}
                     </span>
                 </div>
 
@@ -120,6 +223,7 @@ function MeetingDetails() {
                         <div className="info-card-icon purple">
                             <CalendarDays size={21} />
                         </div>
+
                         <div>
                             <span>Meeting Date</span>
                             <strong>{formattedDate}</strong>
@@ -130,6 +234,7 @@ function MeetingDetails() {
                         <div className="info-card-icon blue">
                             <Clock size={21} />
                         </div>
+
                         <div>
                             <span>Meeting Time</span>
                             <strong>{formattedTime}</strong>
@@ -138,15 +243,16 @@ function MeetingDetails() {
 
                     <div className="meeting-info-card">
                         <div className="info-card-icon green">
-                            {meeting.type === "Audio" ? (
+                            {meetingType.toLowerCase() === "audio" ? (
                                 <Mic size={21} />
                             ) : (
                                 <Video size={21} />
                             )}
                         </div>
+
                         <div>
                             <span>Meeting Type</span>
-                            <strong>{meeting.type || "Video"}</strong>
+                            <strong>{meetingType}</strong>
                         </div>
                     </div>
 
@@ -154,9 +260,10 @@ function MeetingDetails() {
                         <div className="info-card-icon orange">
                             <Users size={21} />
                         </div>
+
                         <div>
                             <span>Participants</span>
-                            <strong>{meeting.participants || 0} Members</strong>
+                            <strong>{participantCount} Members</strong>
                         </div>
                     </div>
                 </div>
@@ -178,6 +285,7 @@ function MeetingDetails() {
                                         <div className="participant-avatar">
                                             <UserCircle size={22} />
                                         </div>
+
                                         <span>{person}</span>
                                     </div>
                                 ))}
@@ -195,9 +303,9 @@ function MeetingDetails() {
                             <h2>Meeting Agenda</h2>
                         </div>
 
-                        {meeting.agenda ? (
+                        {agenda ? (
                             <div className="agenda-content">
-                                {meeting.agenda.split("\n").map((line, index) => (
+                                {agenda.split("\n").map((line, index) => (
                                     <p key={index}>{line || " "}</p>
                                 ))}
                             </div>
